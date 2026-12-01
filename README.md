@@ -13,10 +13,7 @@
 git clone https://github.com/<konto>/wiki-projekt-vorlage.git ~/Developer/wiki-projekt-vorlage
 ```
 ```bash
-mkdir -p ~/Developer/vorlagen ~/.claude/skills
-```
-```bash
-ln -s ~/Developer/wiki-projekt-vorlage/vorlage ~/Developer/vorlagen/wiki-projekt
+mkdir -p ~/.claude/skills
 ```
 ```bash
 ln -s ~/Developer/wiki-projekt-vorlage/skill/wiki-projekt-start ~/.claude/skills/wiki-projekt-start

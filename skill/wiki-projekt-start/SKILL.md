@@ -1,13 +1,13 @@
 ---
 name: wiki-projekt-start
-description: Setzt in einem leeren oder fast leeren Ordner ein komplettes Wiki-Projekt nach der Vorlage (~/Developer/vorlagen/wiki-projekt) auf und führt den Nutzer danach Schritt für Schritt. Claude macht alle Arbeit, der Nutzer beantwortet nur Klickfragen. Nutze diese Skill bei „/wiki-projekt-start“, „neues Wiki-Projekt“, „setz mir hier ein Projekt auf“, „neues Projekt mit Quellen und Frist“, „Vorlage aufsetzen“, „Blueprint aufsetzen“, und auch, wenn der Nutzer in einem leeren Ordner ein Vorhaben mit Unterlagen und Frist beschreibt (ein Schreiben mit Belegen, eine Abschlussarbeit, eine Kauf- oder Vertragsentscheidung). Nicht für Software-Projekte und nicht in einem Ordner, der schon ein Wiki-Projekt ist (dort gilt dessen CLAUDE.md; „weiter“ reicht).
+description: Setzt in einem leeren oder fast leeren Ordner ein komplettes Wiki-Projekt nach der Vorlage (~/Developer/wiki-projekt-vorlage/vorlage) auf und führt den Nutzer danach Schritt für Schritt. Claude macht alle Arbeit, der Nutzer beantwortet nur Klickfragen. Nutze diese Skill bei „/wiki-projekt-start“, „neues Wiki-Projekt“, „setz mir hier ein Projekt auf“, „neues Projekt mit Quellen und Frist“, „Vorlage aufsetzen“, „Blueprint aufsetzen“, und auch, wenn der Nutzer in einem leeren Ordner ein Vorhaben mit Unterlagen und Frist beschreibt (ein Schreiben mit Belegen, eine Abschlussarbeit, eine Kauf- oder Vertragsentscheidung). Nicht für Software-Projekte und nicht in einem Ordner, der schon ein Wiki-Projekt ist (dort gilt dessen CLAUDE.md; „weiter“ reicht).
 ---
 
 # Wiki-Projekt aufsetzen und führen
 
 **Darum geht's:** Der Nutzer will geführt werden. Er will nichts abhaken, nichts suchen, nichts in Dateien eintragen. Du setzt alles auf und führst ihn. Er beantwortet nur Fragen zum Anklicken und legt Dateien in einen Ordner.
 
-**Vorlage:** `~/Developer/vorlagen/wiki-projekt/`. Dort steht in `KOCHBUCH.md` deine Checkliste. Die Begründung aller Regeln steht darin mit Kürzeln (A1, H3 …).
+**Vorlage:** `~/Developer/wiki-projekt-vorlage/vorlage/`. Dort steht in `KOCHBUCH.md` deine Checkliste. Die Begründung aller Regeln steht darin mit Kürzeln (A1, H3 …).
 
 **Umfeld-Datei:** `~/.config/wiki-projekt/umfeld.md`, falls vorhanden. Sie liegt bewusst außerhalb dieses Repos und enthält, was nur für einen Rechner gilt: Anrede, externe Faktenquelle, Scanner-Weg, Vorgaben zum Versandweg, zusätzliche Klickfragen. Wo diese Skill „laut Umfeld-Datei“ sagt, gilt deren Inhalt. Fehlt sie, gelten die Vorgaben hier.
 
@@ -37,7 +37,7 @@ Seine Antwort trägst du später wörtlich in `wiki/quellen/angaben-nutzer.md` e
 
 ## Schritt 2: Vorlage kopieren
 ```bash
-rsync -a --ignore-existing --exclude .DS_Store --exclude /README.md ~/Developer/vorlagen/wiki-projekt/ ./
+rsync -a --ignore-existing --exclude .DS_Store --exclude /README.md ~/Developer/wiki-projekt-vorlage/vorlage/ ./
 ```
 Überschreibt nichts; nur die oberste `README.md` der Vorlage (Anleitung zum Start) gehört nicht ins Projekt. Dann das lokale Git-Repo:
 ```bash
