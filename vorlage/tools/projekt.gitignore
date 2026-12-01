@@ -1,0 +1,9 @@
+# Wird beim Aufsetzen zur .gitignore des Projekts (Repo nur lokal, kein Remote).
+# Rohquellen: unveraenderlich, per Pruefsumme im Inventar gesichert, oft gross und vertraulich
+rohquellen/
+_duplikate/
+# Pakete: jederzeit neu baubar; Pruefsumme der Endfassung steht im Log, Kopie im Archiv
+ausgabe/
+.DS_Store
+__pycache__/
+*.pyc

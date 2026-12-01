@@ -1,0 +1,10 @@
+.DS_Store
+__pycache__/
+*.pyc
+# Nie Projektdaten in dieses Repo:
+vorlage/ausgabe/*
+!vorlage/ausgabe/.gitkeep
+vorlage/rohquellen/*
+!vorlage/rohquellen/eingang/
+vorlage/rohquellen/eingang/*
+!vorlage/rohquellen/eingang/LIESMICH.md

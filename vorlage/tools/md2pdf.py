@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Markdown -> A4-PDF im Briefsatz. Nur macOS (Swift + WebKit), nichts zu installieren ausser den
+Command Line Tools. Start: python3 tools/md2pdf.py quelle.md ziel.pdf [--html zwischen.html]
+
+Kann: # bis ###, Absaetze, **fett**, *kursiv*, `code`, [Link](ziel) (nur der Text wird gedruckt),
+Listen mit - oder 1. (eingerueckt auch verschachtelt), Tabellen, > Zitatblock, --- als Linie,
+Zeilenumbruch durch Backslash oder zwei Leerzeichen am Zeilenende, <!-- Kommentare --> (werden entfernt).
+Bei allem anderen bricht es ab, statt es roh zu drucken."""
+import argparse, hashlib, html, os, re, subprocess, sys, tempfile
+
+# ===== KONFIGURATION: Satzbild =====
+CSS = """
+body{font:10.5pt/1.35 Helvetica,Arial,sans-serif;margin:0;color:#000;background:#fff}
+h1{font-size:13.5pt;margin:20px 0 12px}h2{font-size:12pt;margin:20px 0 8px}h3{font-size:10.5pt;margin:16px 0 5px}
+h1,h2,h3{break-after:avoid;page-break-after:avoid;line-height:1.3}
+p{margin:0 0 10px;text-align:justify;-webkit-hyphens:auto;hyphens:auto;orphans:3;widows:3}
+li{margin:4px 0;-webkit-hyphens:auto;hyphens:auto;orphans:3;widows:3}ul,ol{margin:6px 0 10px;padding-left:1.5em}
+table{border-collapse:collapse;width:99.5%;margin:6px 0 12px}
+td,th{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top;font-size:9.5pt}
+tr{break-inside:avoid;page-break-inside:avoid}
+blockquote{margin:6px 0 10px 1.5em}hr{border:0;border-top:1px solid #ccc;margin:22px 0 16px}
+code{font:inherit}
+/* WebKit ignoriert break-after:avoid. Deshalb nimmt der Block Platz fuer den Folgetext mit (Polster + negativer Rand). */
+.kh{break-inside:avoid;page-break-inside:avoid;padding-bottom:4.5em;margin-bottom:-4.5em}
+.ki{break-inside:avoid;page-break-inside:avoid;padding-bottom:3.2em;margin-bottom:-3.2em}
+"""
+RAENDER_MM = {"oben": 20, "unten": 20, "links": 25, "rechts": 20}
+SEITENZAHL = "Seite {k} von {n}"           # unten rechts; "" = keine Seitenzahlen
+# ===================================
+
+class Unbekannt(Exception):
+    pass
+
+def inline(s):
+    stuecke = []
+    def merken(t):                      # Code vor weiterer Ersetzung schuetzen
+        stuecke.append(t)
+        return f"\x00{len(stuecke) - 1}\x00"
+    s = re.sub(r"`([^`]+)`", lambda m: merken("<code>" + html.escape(m[1], quote=False) + "</code>"), s)
+    s = re.sub(r"\\([\\`*_\[\]#>|-])", lambda m: merken(html.escape(m[1])), s)
+    if re.search(r"!\[|<[A-Za-z/]|\[\[|~~", s):
+        raise Unbekannt("Bild, HTML, Wikilink oder Durchstreichung")
+    s = html.escape(s, quote=False)
+    s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
+    s = re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])", r"<em>\1</em>", s)
+    if "**" in s or "`" in s:
+        raise Unbekannt("** oder ` ohne Gegenstueck")
+    return re.sub(r"\x00(\d+)\x00", lambda m: stuecke[int(m[1])], s)
+
+def verbinde(zeilen):
+    """Zeilen eines Absatzes; Backslash oder zwei Leerzeichen am Ende = harter Umbruch."""
+    teile, puffer = [], []
+    for i, z in enumerate(zeilen):
+        hart = i < len(zeilen) - 1 and (z.endswith("  ") or z.endswith("\\"))
+        puffer.append(z.rstrip().removesuffix("\\").strip() if hart else z.strip())
+        if hart:
+            teile.append(" ".join(puffer))
+            puffer = []
+    teile.append(" ".join(puffer))
+    return "<br>".join(inline(t) for t in teile)
+
+PUNKT = re.compile(r"^( *)([-+*]|\d+[.)]) +(.*)$")
+BLOCKSTART = re.compile(r"^(#{1,6} |>|\||```|~~~| *([-+*]|1[.)]) +| *(-{3,}|\*{3,}|_{3,}) *$)")
+
+def liste(zeilen, i):
+    """Liest eine (verschachtelte) Liste ab Zeile i; Rueckgabe (html, naechste Zeile)."""
+    punkte = []                         # [einzug, art, start, [textzeilen]]
+    while i < len(zeilen):
+        z = zeilen[i]
+        m = PUNKT.match(z)
+        if m:
+            zahl = m[2][:-1] if m[2][0].isdigit() else None
+            punkte.append([len(m[1]), "ol" if zahl else "ul", zahl, [m[3]]])
+        elif z.strip() and z.startswith(" ") and punkte:
+            punkte[-1][3].append(z)     # Fortsetzungszeile
+        elif not z.strip() and i + 1 < len(zeilen) and PUNKT.match(zeilen[i + 1]):
+            pass                        # Leerzeile zwischen zwei Punkten
+        else:
+            break
+        i += 1
+    aus, stapel = [], []                # stapel: (einzug, art)
+    for einzug, art, start, text in punkte:
+        while stapel and einzug < stapel[-1][0]:
+            aus.append(f"</li></{stapel.pop()[1]}>")
+        if stapel and einzug == stapel[-1][0] and art != stapel[-1][1]:
+            aus.append(f"</li></{stapel.pop()[1]}>")
+        if stapel and einzug == stapel[-1][0]:
+            aus.append("</li>")
+        else:
+            attr = f' start="{start}"' if art == "ol" and start != "1" else ""
+            aus.append(f"<{art}{attr}>")
+            stapel.append((einzug, art))
+        aus.append("<li>" + verbinde(text))
+    while stapel:
+        aus.append(f"</li></{stapel.pop()[1]}>")
+    return "".join(aus), i
+
+def zellen(z):
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", z.strip().strip("|"))]
+
+def wandle(zeilen):
+    aus, i = [], 0
+    while i < len(zeilen):
+        z = zeilen[i]
+        try:
+            if not z.strip():
+                i += 1
+            elif re.match(r"^(```|~~~)", z) or re.match(r"^#{4,} ", z) or re.match(r"^ {4,}\S", z):
+                raise Unbekannt("Codeblock, eingerueckter Text oder Ueberschrift ab ####")
+            elif m := re.match(r"^(#{1,3}) +(.*)$", z):
+                aus.append(f"<h{len(m[1])}>{inline(m[2].strip())}</h{len(m[1])}>")
+                i += 1
+            elif re.match(r"^ *(-{3,}|\*{3,}|_{3,}) *$", z):
+                aus.append("<hr>")
+                i += 1
+            elif z.startswith(">"):
+                block = []
+                while i < len(zeilen) and zeilen[i].startswith(">"):
+                    block.append(re.sub(r"^> ?", "", zeilen[i]))
+                    i += 1
+                aus.append("<blockquote>" + wandle(block) + "</blockquote>")
+            elif z.startswith("|"):
+                reihen = []
+                while i < len(zeilen) and zeilen[i].startswith("|"):
+                    reihen.append(zeilen[i])
+                    i += 1
+                if len(reihen) < 2 or not re.match(r"^[|:\- ]+$", reihen[1]):
+                    raise Unbekannt("Tabelle ohne Trennzeile")
+                kopf = "".join(f"<th>{inline(c)}</th>" for c in zellen(reihen[0]))
+                rumpf = "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in zellen(r)) + "</tr>" for r in reihen[2:])
+                aus.append(f"<table><thead><tr>{kopf}</tr></thead><tbody>{rumpf}</tbody></table>")
+            elif PUNKT.match(z):
+                stueck, i = liste(zeilen, i)
+                aus.append(stueck)
+            else:
+                block = [z]
+                i += 1
+                while i < len(zeilen) and zeilen[i].strip() and not BLOCKSTART.match(zeilen[i]):
+                    block.append(zeilen[i])
+                    i += 1
+                aus.append("<p>" + verbinde(block) + "</p>")
+        except Unbekannt as e:
+            if e.args[0].startswith("bei „"):
+                raise
+            raise Unbekannt(f"bei „{z.strip()[:60]}“ (Anfang des betroffenen Blocks): {e}")
+    return "\n".join(aus)
+
+def zusammenhalten(s):
+    """Ueberschriften nie allein am Seitenende; ebenso ein Einleitungssatz („…:“ oder „…,“) vor seiner Liste."""
+    s = re.sub(r"((?:<h[1-3]>[^\n]*</h[1-3]>(?:\n|$))+)", lambda m: f'<div class="kh">{m[1].strip()}</div>\n', s)
+    return re.sub(r"(<p>[^\n]*[,:]</p>)\n(?=<[ou]l\b)", r'<div class="ki">\1</div>\n', s)
+
+def als_html(md):
+    md = re.sub(r"<!--.*?-->", "", md.replace("\r\n", "\n").replace("\x00", ""), flags=re.S)
+    return ('<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>' + CSS +
+            "</style></head><body>\n" + zusammenhalten(wandle(md.split("\n"))) + "\n</body></html>\n")
+
+assert inline("**a** *b*") == "<strong>a</strong> <em>b</em>" and inline("2 * 3 * 4") == "2 * 3 * 4"
+
+def drucker():
+    """Uebersetzt html2pdf.swift einmal je Fassung der Quelle."""
+    quelle = os.path.join(os.path.dirname(os.path.abspath(__file__)), "html2pdf.swift")
+    with open(quelle, "rb") as h:
+        marke = hashlib.sha256(h.read()).hexdigest()[:12]
+    ziel = os.path.join(tempfile.gettempdir(), f"html2pdf-{marke}")
+    if not os.path.exists(ziel):
+        r = subprocess.run(["swiftc", "-O", "-o", ziel, quelle], capture_output=True, text=True)
+        if r.returncode:
+            sys.exit("ABBRUCH: html2pdf.swift laesst sich nicht uebersetzen:\n" + r.stderr[-1500:])
+    return ziel
+
+def main():
+    ap = argparse.ArgumentParser(description="Markdown nach A4-PDF")
+    ap.add_argument("quelle")
+    ap.add_argument("ziel")
+    ap.add_argument("--html", help="Zwischenergebnis zusaetzlich speichern")
+    a = ap.parse_args()
+    with open(a.quelle, encoding="utf8") as h:
+        try:
+            seite = als_html(h.read())
+        except Unbekannt as e:
+            sys.exit(f"ABBRUCH: {a.quelle} {e}")
+    if a.html:
+        with open(a.html, "w", encoding="utf8") as h:
+            h.write(seite)
+    if os.path.exists(a.ziel):
+        os.remove(a.ziel)               # damit nie ein altes PDF als Ergebnis durchgeht
+    with tempfile.TemporaryDirectory() as t:
+        q = os.path.join(t, "seite.html")
+        with open(q, "w", encoding="utf8") as h:
+            h.write(seite)
+        punkte = [str(RAENDER_MM[k] * 72 / 25.4) for k in ("oben", "unten", "links", "rechts")]
+        try:
+            r = subprocess.run([drucker(), q, os.path.abspath(a.ziel), *punkte, SEITENZAHL], capture_output=True, text=True, timeout=90)
+        except subprocess.TimeoutExpired:
+            sys.exit("ABBRUCH: Druck haengt (90 s). In einer Sitzung ohne grafische Anmeldung laeuft WebKit nicht.")
+    if r.returncode or not os.path.exists(a.ziel) or os.path.getsize(a.ziel) == 0:
+        sys.exit(f"ABBRUCH: kein PDF erzeugt. {r.stderr.strip()[-500:]}")
+
+if __name__ == "__main__":
+    main()
