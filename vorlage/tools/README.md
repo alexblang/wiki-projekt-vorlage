@@ -1,22 +1,25 @@
 # Werkzeuge
 
 **Darum geht's:** Alle Werkzeuge liegen fertig da. Die für Tag 1 laufen sofort, die übrigen schaltet Claude ein, wenn der Auslöser da ist.
-**Das tust du:** Oben in jedem Skript den Block „KONFIGURATION“ prüfen.
+**Das tust du:** Oben in jedem Skript den Block „KONFIGURATION“ prüfen. Unter Windows `python` statt `python3`; die `.sh`-Skripte laufen dort in Git Bash. Was auf dem Rechner fehlt: `python3 tools/umgebung.py`.
 
 ## Fertig
 | Skript | Tut | Einrichten |
 |---|---|---|
-| `pflege-check.py` | meldet nur: Inventar, Prüfsummen, Dubletten, tote Links, Waisen, Index, Temp-Pfade, Seitenzitate, Platzhalter, Überholt-Kennzeichen, Wegweiser, Build gegen Arbeitsfassung, veraltetes Paket, Reste im Drucktext, Probe-Stempel | Python 3, für PDF-Prüfungen poppler |
+| `pflege-check.py` | meldet nur: Inventar (auch Bestand an Ort und Stelle), Sync-Konfliktkopien, unbearbeitete Beiträge, Schreibsperre, veraltete Ergebnisse, Prüfsummen, Dubletten, tote Links, Waisen, Index, Temp-Pfade, Seitenzitate, Platzhalter, Überholt-Kennzeichen, Wegweiser, Build gegen Arbeitsfassung, veraltetes Paket, Reste im Drucktext, Probe-Stempel | Python 3, für PDF-Prüfungen poppler |
 | `zitat-check.py` | jedes „…“-Zitat gegen die Textebene der Quelle, Fundstelle gegen Seitenzahl; meldet falsche Seite, falsche Zuordnung, nur sekundär Belegtes, fehlende Textebene | Python 3, poppler; `KURZNAMEN`, `ANLAGEN` oben pflegen |
-| `build.sh` | Probe-Paket mit Stempel oder Endfassung per Schalter; Scans rastern, begradigen, drehen, beschriften; Seitentabelle samt Unterschriftsseiten nach `ausgabe/seiten.md` | poppler, ImageMagick, Command Line Tools |
-| `md2pdf.py` + `html2pdf.swift` | Markdown zu A4-Briefsatz-PDF (Silbentrennung, Überschriften bleiben beim Text). Bricht bei nicht unterstütztem Markdown ab. **Nur macOS.** | Satzbild und Ränder oben in `md2pdf.py`; `xcode-select -p` muss etwas anzeigen |
+| `build.py` | baut alles: das PDF-Paket (`ARBEIT`, `TEILE`; Scans rastern, begradigen, drehen, beschriften; Seitentabelle samt Unterschriftsseiten nach `ausgabe/seiten.md`) und jedes Ergebnis aus `ERGEBNISSE` (PDF, Word, PowerPoint, Excel, Rohvideo, Sprechertext, alle pandoc-Formate). Probe mit Stempel, Endfassung mit `--final`, einzeln mit `--nur NAME`. `build.sh` ruft es nur auf | Python 3; je Ausgabe: poppler, ImageMagick (Scans), pandoc (Word, PowerPoint, frei), openpyxl (Excel), ffmpeg (Video), Browser oder Swift (PDF) |
+| `md2pdf.py` | Markdown zu A4-Briefsatz-PDF (Silbentrennung, Überschriften bleiben beim Text), mit `--folien` 16:9-Folien. Bricht bei nicht unterstütztem Markdown ab. macOS druckt über `html2pdf.swift` (WebKit), sonst über Edge, Chrome oder Chromium im Hintergrund (`WIKI_PDF=browser` erzwingt das, `WIKI_BROWSER` nennt den Pfad) | Satzbild und Ränder oben in `md2pdf.py`; macOS: `xcode-select -p` muss etwas anzeigen; Seitenzahlen im Browser-Weg ab Chrome/Edge 131 |
+| `umgebung.py` | zeigt, welche Programme da sind, welche Ausgaben gehen und wie Fehlendes installiert wird (brew, winget, apt). Installiert nichts | Python 3 |
+| `aufsetzen.py` | kopiert die Vorlage in einen Projektordner, überschreibt nichts (Ersatz für rsync, auch unter Windows) | Python 3 |
+| `bestand.py` | Bestandsaufnahme eines Ordners mit Dateien: Art, Prüfsumme, Dubletten, Konfliktkopien, ausgelagerte Dateien, Office-Sperrdateien; Empfehlung „Bestand bleibt“ oder „einsortieren“ und die Liste `BESTAND`. Ändert nichts | Python 3 |
 | `stil-check.py` | meldet typische KI-Muster (Gedankenstrich als Einschub, „·“, Pfeile, Emojis, Floskeln DE/EN); Zitate, Code und Bis-Striche sind ausgenommen. Regeln und Quellen: [STIL.md](STIL.md). Läuft bei jedem Build für die Arbeitsfassung | Python 3; eigene Muster in `EIGENE_FLOSKELN` |
 | `aendern.py` | ändert Texte mit Ankerprüfung: jeder alte Text genau einmal, sonst bleibt alles unverändert; nur in `wiki/` (ohne Archiv) und `START-HIER.md` | Python 3 |
 
 - [ ] Eine bekannte Pflege-Check-Meldung vor dem ersten Entwurf: nur noch offene `{{…}}`.
 - [ ] Am ersten Tag einmal eine Testseite bauen und ansehen.
 
-**Grenzen des Konverters:** keine Bilder, kein HTML, keine Codeblöcke, Überschriften nur bis `###`. Seitenzahlen „Seite k von n“ unten rechts, abschaltbar oben in `md2pdf.py` (`SEITENZAHL`). Nach jedem Build die Seiten als Bild ansehen.
+**Grenzen des Konverters:** keine Bilder (im Folien-PDF steht die Bildbeschreibung, die PowerPoint-Datei zeigt das Bild), kein HTML, keine Codeblöcke, Überschriften nur bis `###`. Seitenzahlen „Seite k von n“ unten rechts, abschaltbar oben in `md2pdf.py` (`SEITENZAHL`). Nach jedem Build die Seiten als Bild ansehen.
 
 ## Ändern mit Ankerprüfung
 Zuerst nur prüfen, dann ohne `--probe` ändern:
@@ -56,8 +59,10 @@ python3 tools/zitat-check.py
 | Skript | Auslöser | Tut | Einrichten |
 |---|---|---|---|
 | `anlagen-check.py` | Anlagen im Paket | meldet nur: Nennungen „Anlage N“ im Text gegen Anlagenliste und Paket (`TEILE`), Seitenplan gegen Paket und `ausgabe/seiten.md`, Upload-Dateien; mit `--bild ORDNER` Kontaktbogen der Anlagenköpfe | `ANLAGEN_UEBERSCHRIFT`, `NACHGEREICHT`, `WEITERE_TEXTE` oben |
-| `verzeichnis.py` | Orientierung im Paket nötig | schreibt `wiki/verzeichnis.md`: Abschnitte und Anlagen mit Seiten im Text und im Paket, zitiert wo; nur für den Nutzer | in `build.sh` `VERZEICHNIS=1`, Seite in `wiki/index.md` eintragen |
+| `verzeichnis.py` | Orientierung im Paket nötig | schreibt `wiki/verzeichnis.md`: Abschnitte und Anlagen mit Seiten im Text und im Paket, zitiert wo; nur für den Nutzer | in `build.py` `VERZEICHNIS = True`, Seite in `wiki/index.md` eintragen |
+| `sperre.py` | Zusammenarbeit „gemeinsam“ | Schreibsperre `SCHREIBSPERRE.md`: `status`, `nehmen`, `verlaengern`, `abgeben`; abgelaufene darf übernommen werden. Eine Absprache, kein technisches Schloss | Name per `--name`, `WIKI_NAME` oder `Name: …` in der Umfeld-Datei; `STUNDEN` oben |
+| `sicherung.py` | Zusammenarbeit „gemeinsam“ (statt Git) | ZIP von Schema, Wiki, Werkzeugen und Text-Beiträgen nach `~/.local/share/wiki-projekt/sicherungen/` (Windows `%LOCALAPPDATA%`), behält 50; `--liste`, `--auspacken` in einen neuen Ordner | `INHALT`, `BEHALTEN` oben |
 | `schwaerzen.sh` | Anlagen mit Daten Dritter | schwärzt gerastert, Balken weiß beschriftet (was, warum), prüft leere Textebene; `--gitter` zum Ablesen der Koordinaten, `--pruefe` für fertige PDFs; Ausgabe `ausgabe/geschwaerzt/`, danach als `scan`-Teil in `TEILE` | Block `SCHWAERZEN` oben; Ergebnis immer als Bild ansehen |
 | `upload-split.sh` | Versandweg begrenzt Größe oder Dateizahl | teilt `ausgabe/paket.pdf` in `ausgabe/upload/`, bevorzugt an Teilgrenzen, ohne Kompression, Namen `JJJJ-MM-TT_Dokumentart_Thema_Teil-k-von-n.pdf`, prüft Seitensumme und Text | `DOKUMENTART`, `THEMA`, `MAX_MB`, `MAX_DATEIEN` oben |
 
-**Reihenfolge vor dem Versand:** `FINAL=1 bash tools/build.sh`, dann `python3 tools/anlagen-check.py`, dann `bash tools/upload-split.sh`, dann nochmal `anlagen-check.py` (prüft den Upload mit).
+**Reihenfolge vor dem Versand:** `python3 tools/build.py --final`, dann `python3 tools/anlagen-check.py`, dann `bash tools/upload-split.sh`, dann nochmal `anlagen-check.py` (prüft den Upload mit).

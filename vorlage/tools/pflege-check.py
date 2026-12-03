@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Pflege-Check fuer Rohquellen, Wiki und Paket. Aendert nichts, meldet nur.
-Start: python3 tools/pflege-check.py   (laeuft aus jedem Ordner)
+"""Pflege-Check fuer Rohquellen, Bestand, Wiki, Ergebnisse und Zusammenarbeit. Aendert nichts, meldet nur.
+Start: python3 tools/pflege-check.py   (laeuft aus jedem Ordner; Windows: python tools\\pflege-check.py)
 Exit 0 = nichts zu tun, 1 = Befunde. PDF-Pruefungen brauchen poppler (pdftotext, pdfinfo)."""
-import ast, collections, hashlib, os, re, subprocess, sys, urllib.parse
+import ast, collections, hashlib, os, re, socket, subprocess, sys, time, urllib.parse
 
 # ===== KONFIGURATION (Pfade ab Projektordner) =====
 ROH = ["rohquellen", "_duplikate"]          # alles darin gehoert ins Inventar
+BESTAND = []                                # Modus „Bestand bleibt“: vorhandene Ordner und Dateien, die an Ort und Stelle
+                                            # als Rohquellen gelten (setzt Claude beim Aufsetzen, Ausgabe von tools/bestand.py)
 DUBLETTEN = "_duplikate"
 WIKI = "wiki"
 ARCHIV = "wiki/archiv"                      # wird nicht geprueft
@@ -13,7 +15,7 @@ INVENTAR = "wiki/quellen/inventar.md"
 INDEX = "wiki/index.md"
 STATUS = "wiki/overview.md"                 # nennt: **Arbeitsfassung:** `wiki/datei.md`
 WEGWEISER = "START-HIER.md"
-BUILD = "tools/build.sh"                    # enthaelt die Zeile ARBEIT="wiki/datei.md"
+BUILD = "tools/build.py"                    # enthaelt ARBEIT = "wiki/datei.md", TEILE und ERGEBNISSE
 PAKET_ENDFASSUNG = "ausgabe/paket.pdf"
 PAKET_PROBE = "ausgabe/probe.pdf"
 PROBE_WORT = "PROBE"
@@ -22,6 +24,15 @@ IGNORIEREN = {".DS_Store", "LIESMICH.md"}
 GIT_NICHT = ["rohquellen", "_duplikate", "ausgabe"]   # duerfen nie im lokalen Git landen
 EINGANG = "rohquellen/eingang"             # hier darf nach dem Ingest nichts liegen bleiben
 ZITAT_CHECK = "tools/zitat-check.py"       # dort steht SEITENVERSATZ (gedruckte Seitenzahlen)
+SCHEMA = "CLAUDE.md"                       # Zeile „- **Zusammenarbeit:** allein“ oder „gemeinsam …“
+BEITRAEGE = "beitraege"                    # je Person ein Ordner; Eingearbeitetes liegt in <person>/erledigt/
+SPERRE = "SCHREIBSPERRE.md"                # fuehrt tools/sperre.py
+# Sync-Konfliktkopien (Dateiname). Ergaenzbar, z. B. um Rechnernamen der Beteiligten.
+KONFLIKT_MUSTER = [
+    r"conflicted copy", r"Konflikt", r"in Konflikt stehende Kopie", r"\.sync-conflict-", r"_conflict-",
+    r"-(DESKTOP|LAPTOP|PC|NB)-[A-Z0-9]{4,}(?=\.|$)", r"-(?i:MacBook|iMac|Mac-mini)[\w-]*(?=\.[^.]+$)",
+    r" \(\d+\)(?=\.[^.]+$)",                  # „Datei (1).pdf“ (Google Drive, Browser-Downloads)
+]
 # ==================================================
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -51,37 +62,53 @@ def pdf_seiten(p):
     return int(m[1]) if m else None
 
 # --- 1. Rohquellen gegen Inventar ---
-dateien = {}
-for wurzel in ROH:
-    for d, _, fs in os.walk(wurzel):
+def alle_dateien(wurzel):
+    if os.path.isfile(wurzel):
+        yield wurzel
+    for d, ds, fs in os.walk(wurzel):
+        ds[:] = [x for x in ds if not x.startswith(".")]
         for f in fs:
-            if f in IGNORIEREN:
-                continue
-            p = os.path.join(d, f)
-            try:
-                with open(p, "rb") as h:
-                    dateien[p] = hashlib.sha256(h.read()).hexdigest()
-            except OSError as e:
-                fund["Datei nicht lesbar (ausgelagert?)"].append(f"{p}: {e}")
+            if f not in IGNORIEREN and not f.startswith(("~$", ".~lock")):
+                yield os.path.join(d, f)
 
-zeilen, serien = {}, []
+bestand = tuple(os.path.normpath(b) for b in BESTAND)
+def ist_bestand(p):
+    return any(p == b or p.startswith(b + os.sep) for b in bestand)
+
+dateien = {}
+for wurzel in ROH + BESTAND:
+    for p in alle_dateien(wurzel):
+        p = os.path.normpath(p)
+        try:
+            with open(p, "rb") as h:
+                dateien[p] = hashlib.sha256(h.read()).hexdigest()
+        except OSError as e:
+            fund["Datei nicht lesbar (ausgelagert?)"].append(f"{p}: {e}")
+
+zeilen, serien, vermerkt = {}, [], set()
 for z in lies(INVENTAR).splitlines():
+    if re.search(r"(?i)duplikat von", z) and (mm := re.match(r"\| `([^`]+)`", z)):
+        vermerkt.add(os.path.normpath(mm[1]))   # im Bestand: Dublette nur vermerkt, nicht verschoben
     m = re.match(r"\| `([^`]+)` \|[^|]*\| ?([0-9a-f]{12})? ?\| ?(\d*) ?\|", z)
     if not m:
         continue
     if m[1].endswith("/"):
-        serien.append(m[1])
+        serien.append(os.path.normpath(m[1]) + os.sep)
     elif m[2]:
-        zeilen[m[1]] = (m[2], int(m[3]) if m[3] else None)
+        zeilen[os.path.normpath(m[1])] = (m[2], int(m[3]) if m[3] else None)
     else:
         fund["Inventarzeile ohne Pruefsumme"].append(m[1])
 for p, (h, _) in zeilen.items():
-    if p.startswith(EINGANG + "/"):
+    if p.startswith(os.path.normpath(EINGANG) + os.sep):
         fund["Noch im Eingang (einsortieren)"].append(p)
     if not os.path.exists(p):
         fund["Inventar nennt fehlende Datei"].append(p)
     elif p in dateien and dateien[p][:12] != h:
-        fund["ROHQUELLE VERAENDERT (Pruefsumme weicht ab)"].append(f"{p}: Inventar {h}, jetzt {dateien[p][:12]}")
+        if ist_bestand(p):   # im Bestand arbeiten andere weiter: neu lesen, kein Alarm
+            fund["Bestand geaendert seit dem Einlesen (neu lesen, Inventar und Log nachziehen)"].append(
+                f"{p}: Inventar {h}, jetzt {dateien[p][:12]}")
+        else:
+            fund["ROHQUELLE VERAENDERT (Pruefsumme weicht ab)"].append(f"{p}: Inventar {h}, jetzt {dateien[p][:12]}")
 nach_sha = collections.defaultdict(list)
 for p, h in dateien.items():
     if p.startswith(tuple(serien)):
@@ -91,7 +118,10 @@ for p, h in dateien.items():
     if not p.startswith(DUBLETTEN + os.sep):
         nach_sha[h].append(p)
 for l in nach_sha.values():
-    if len(l) > 1:
+    if len(l) > 1 and any(ist_bestand(p) for p in l):
+        if not any(p in vermerkt for p in l):
+            fund["Dublette im Bestand (nicht verschieben, im Inventar „Duplikat von …“ vermerken)"].append(" = ".join(sorted(l)))
+    elif len(l) > 1:
         fund[f"Neue Dublette (nach {DUBLETTEN}/ verschieben)"].append(" = ".join(sorted(l)))
 for p, h in dateien.items():
     if p.startswith(DUBLETTEN + os.sep) and h not in nach_sha:
@@ -141,10 +171,11 @@ for p in ["CLAUDE.md", WEGWEISER, STATUS]:
     if offen:
         fund["Platzhalter noch nicht ausgefuellt"].append(f"{p}: {', '.join(offen)}")
 status = re.sub(r"<!--.*?-->", "", lies(STATUS), flags=re.S)
-m = re.search(r"\*\*Arbeitsfassung:\*\* `([^`]+\.md)`", status)
-arbeit = m[1] if m else None   # ohne Eintrag gibt es noch keinen Entwurf
-if arbeit and not os.path.exists(arbeit):
-    fund["Arbeitsfassung laut Uebersicht fehlt"].append(arbeit)
+fassungen = dict(re.findall(r"\*\*Arbeitsfassung(?: \(([^)]+)\))?:\*\* `([^`]+\.md)`", status))
+arbeit = fassungen.pop("", None)   # Arbeitsfassung des PDF-Pakets; ohne Eintrag gibt es noch keinen Entwurf
+for f in [arbeit, *fassungen.values()]:
+    if f and not os.path.exists(f):
+        fund["Arbeitsfassung laut Uebersicht fehlt"].append(f)
 m = re.search(r"^- \*\*Überholt:\*\*(.*)$", status, re.M)
 for f in re.findall(r"`([^`]+\.md)`", m[1] if m else ""):
     if os.path.exists(f) and "ÜBERHOLT" not in lies(f)[:600]:
@@ -161,16 +192,39 @@ if pakete:
     if not z or os.path.basename(neuestes) not in z[1]:
         fund["Wegweiser: Letztes Paket passt nicht"].append(f"erwartet {os.path.basename(neuestes)}")
 
-# --- 4. Paket: Quellen, Aktualitaet, Reste, Stempel ---
+# --- 4. Ergebnisse: Build-Konfiguration, Aktualitaet, Reste, Stempel ---
+def konfig(pfad, *namen):
+    """Liest Zuweisungen oben aus einem Python-Skript, ohne es auszufuehren."""
+    werte = {}
+    try:
+        for k in ast.parse(lies(pfad)).body:
+            if isinstance(k, ast.Assign) and isinstance(k.targets[0], ast.Name) and k.targets[0].id in namen:
+                werte[k.targets[0].id] = ast.literal_eval(k.value)
+    except (SyntaxError, ValueError) as e:
+        fund["Build-Konfiguration nicht lesbar"].append(f"{pfad}: {e}")
+    return werte
+cfg = konfig(BUILD, "ARBEIT", "TEILE", "ERGEBNISSE", "OUT_PROBE", "OUT_FINAL")
+PAKET_PROBE, PAKET_ENDFASSUNG = cfg.get("OUT_PROBE", PAKET_PROBE), cfg.get("OUT_FINAL", PAKET_ENDFASSUNG)
+ergebnisse = {e["name"]: e for e in cfg.get("ERGEBNISSE", [])}
+for name, f in fassungen.items():
+    if name not in ergebnisse:
+        fund["Arbeitsfassung ohne Eintrag in ERGEBNISSE"].append(f"{name}: {f} ({BUILD})")
+    elif os.path.normpath(ergebnisse[name]["quelle"]) != os.path.normpath(f):
+        fund["Build baut nicht die Arbeitsfassung"].append(f"{name}: {BUILD} {ergebnisse[name]['quelle']}, Uebersicht {f}")
+for name, e in ergebnisse.items():
+    if not os.path.exists(e["quelle"]):
+        fund["Build nutzt fehlende Datei"].append(f"{name}: {e['quelle']}")
+    for ziel in [os.path.join("ausgabe", x) for x in (os.listdir("ausgabe") if os.path.isdir("ausgabe") else [])
+                 if re.match(rf"{re.escape(name)}(-sprechertext)?(-probe)?\.\w+$", x)]:
+        if os.path.exists(e["quelle"]) and os.path.getmtime(e["quelle"]) > os.path.getmtime(ziel):
+            fund["Ergebnis aelter als seine Arbeitsfassung (neu bauen)"].append(f"{ziel} (Quelle {e['quelle']})")
 quellen = []
 if arbeit:
-    b = lies(BUILD)
-    m = re.search(r'^ARBEIT="([^"]*)"', b, re.M)
-    if not m or m[1] != arbeit:
-        fund["Build baut nicht die Arbeitsfassung"].append(f"{BUILD}: {m and m[1]}, Uebersicht: {arbeit}")
+    if cfg.get("ARBEIT") != arbeit:
+        fund["Build baut nicht die Arbeitsfassung"].append(f"{BUILD}: {cfg.get('ARBEIT')}, Uebersicht: {arbeit}")
     quellen = [arbeit, BUILD]
     # weitere Teile aus der Teileliste im Build: "md|pfad" oder "scan|pfad|Beschriftung"
-    quellen += re.findall(r'^\s*"(?:md|scan)\|([^|"$]+)', b, re.M)
+    quellen += [t.split("|")[1] for t in cfg.get("TEILE", []) if "$ARBEIT" not in t and t.count("|") >= 1]
 for q in quellen:
     if not os.path.exists(q):
         fund["Build nutzt fehlende Datei"].append(q)
@@ -194,12 +248,27 @@ for paket in pakete:
     if paket == PAKET_PROBE and PROBE_WORT not in t:
         fund["Probe-Paket ohne Probe-Stempel (im Textteil)"].append(paket)
 
-# --- 5. Versionierung: lokales Git-Repo ---
+# --- 5. Versionierung: allein lokales Git-Repo, gemeinsam Sicherung ausserhalb des geteilten Ordners ---
 hinweise = []
+m = re.search(r"^- \*\*Zusammenarbeit:\*\*\s*(\S+)", lies(SCHEMA), re.M)
+gemeinsam = bool(m and m[1].lower().startswith("gemeinsam"))
 def git(*a):
     return subprocess.run(["git", *a], capture_output=True, text=True)
+if gemeinsam:
+    if os.path.isdir(".git"):
+        hinweise.append("Git-Repo im geteilten Ordner: Sync-Dienste koennen .git beschaedigen. Sicherung laeuft ueber tools/sicherung.py.")
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import sicherung
+        letzte = sicherung.letzte()
+        if not letzte or time.time() - os.path.getmtime(letzte) > 24 * 3600:
+            hinweise.append("Letzte Sicherung aelter als 24 Stunden oder keine: python3 tools/sicherung.py")
+    except ImportError:
+        hinweise.append("tools/sicherung.py fehlt: Sicherung nicht geprueft.")
 try:
-    if git("rev-parse", "--is-inside-work-tree").stdout.strip() != "true" or not os.path.isdir(".git"):
+    if gemeinsam:
+        pass
+    elif git("rev-parse", "--is-inside-work-tree").stdout.strip() != "true" or not os.path.isdir(".git"):
         fund["Kein Git-Repo im Projektordner"].append("git init -b main; tools/projekt.gitignore als .gitignore; committen")
     else:
         drin = [z for z in git("ls-files", "--", *GIT_NICHT).stdout.splitlines() if os.path.basename(z) not in IGNORIEREN]
@@ -212,6 +281,33 @@ try:
             hinweise.append(f"{len(offen)} Datei(en) nicht committet. Spaetestens am Ende der Session committen.")
 except OSError:
     hinweise.append("git nicht gefunden: Versionierung nicht geprueft.")
+
+# --- 6. Zusammenarbeit: Konfliktkopien, offene Dateien, Beitraege, Sperre ---
+muster = re.compile("|".join(f"(?:{x})" for x in KONFLIKT_MUSTER + [rf"-{re.escape(socket.gethostname().split('.')[0])}(?=\.[^.]+$)"]))
+for d, ds, fs in os.walk("."):
+    ds[:] = [x for x in ds if not x.startswith(".") and os.path.normpath(os.path.join(d, x)) != os.path.normpath(ARCHIV)]
+    for f in fs:
+        p = os.path.normpath(os.path.join(d, f))
+        if f.startswith(("~$", ".~lock")):
+            hinweise.append(f"Datei gerade in Office geoeffnet (Sperrdatei): {p}. Nicht gleichzeitig aendern.")
+        elif muster.search(f):
+            fund["Sync-Konfliktkopie (Inhalt abgleichen, dann eine Fassung behalten)"].append(p)
+if os.path.isdir(BEITRAEGE):
+    for person in sorted(os.listdir(BEITRAEGE)):
+        ordner = os.path.join(BEITRAEGE, person)
+        if not os.path.isdir(ordner):
+            continue
+        for d, ds, fs in os.walk(ordner):
+            ds[:] = [x for x in ds if x != "erledigt" and not x.startswith(".")]
+            for f in fs:
+                if f not in IGNORIEREN and not f.startswith(("~$", ".")):
+                    fund["Beitrag nicht eingearbeitet"].append(os.path.join(d, f))
+if os.path.exists(SPERRE):
+    t = lies(SPERRE)
+    wer = re.search(r"^- \*\*Wer:\*\* (.+)$", t, re.M)
+    bis = re.search(r"^- \*\*Bis:\*\* (\S+ \S+)", t, re.M)
+    if wer and bis:
+        hinweise.append(f"Schreibsperre: {wer[1]} bis {bis[1]} (Stand: python3 tools/sperre.py status)")
 
 for h in hinweise:
     print("Hinweis: " + h)

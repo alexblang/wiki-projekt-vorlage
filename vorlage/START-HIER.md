@@ -7,6 +7,7 @@
 
 - Aktuelle Fassung: `wiki/entwurf.md` (entsteht mit dem ersten Entwurf)
 - Letztes Paket: noch keines (Ordner `ausgabe/`)
+- Weitere Ergebnisse: keine (z. B. Folien, Tabelle, Video; alles in `ausgabe/`)
 - Nächster Schritt: in einer Claude-Session „weiter“ sagen
 
 ## Wo liegt was?
@@ -16,6 +17,8 @@
 | alle Seiten | [wiki/index.md](wiki/index.md) |
 | meine offenen Aufgaben | [wiki/offene-punkte.md](wiki/offene-punkte.md) |
 | Platz für neue Dateien | `rohquellen/eingang/` |
+| Platz für Rückmeldungen und Ideen (gemeinsame Projekte) | `beitraege/<dein name>/` |
+| wer gerade schreibt (gemeinsame Projekte) | `SCHREIBSPERRE.md` |
 | Prompts zum Kopieren | `prompts/` |
 | Altes | `wiki/archiv/` |
 

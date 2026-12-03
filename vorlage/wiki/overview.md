@@ -10,13 +10,14 @@ Alle Seiten: [index.md](index.md)
 - **Überholt:** nichts
 - **Aktuelle Übergabe:** keine
 
-<!-- Sobald es einen Entwurf gibt: **Arbeitsfassung:** `wiki/entwurf.md` (der Pflege-Check liest diese Zeile). -->
+<!-- Sobald es einen Entwurf gibt: **Arbeitsfassung:** `wiki/entwurf.md` (der Pflege-Check liest diese Zeile).
+Weitere Ergebnisse je eine Zeile: **Arbeitsfassung (folien):** `wiki/folien.md`, Name wie in ERGEBNISSE in tools/build.py. -->
 
 ## Stand in drei Sätzen
 
 ## Nächster Schritt
 
-## Termine (Frist und Inhaltsstopp auch in CLAUDE.md)
+## Termine (Frist und Inhaltsstopp auch in CLAUDE.md; ohne Frist: Zieltermin statt Frist, Spalte T- leer)
 | Meilenstein | T- | Datum | Stand |
 |---|---|---|---|
 | Erstes versandfähiges Paket | | | |

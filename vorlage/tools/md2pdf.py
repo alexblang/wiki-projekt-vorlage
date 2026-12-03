@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Markdown -> A4-PDF im Briefsatz. Nur macOS (Swift + WebKit), nichts zu installieren ausser den
-Command Line Tools. Start: python3 tools/md2pdf.py quelle.md ziel.pdf [--html zwischen.html]
+"""Markdown -> A4-PDF im Briefsatz. Start: python3 tools/md2pdf.py quelle.md ziel.pdf [--html zwischen.html] [--folien]
+Druckweg: macOS ueber Swift + WebKit (Command Line Tools). Ohne swiftc (Windows, Linux) oder mit WIKI_PDF=browser
+ueber Edge, Chrome oder Chromium im Hintergrund (Pfad notfalls in WIKI_BROWSER). --folien: Querformat 16:9,
+jede ##-Ueberschrift beginnt eine neue Folie, Bloecke ::: notes ... ::: (Sprechernotizen) werden weggelassen.
 
 Kann: # bis ###, Absaetze, **fett**, *kursiv*, `code`, [Link](ziel) (nur der Text wird gedruckt),
 Listen mit - oder 1. (eingerueckt auch verschachtelt), Tabellen, > Zitatblock, --- als Linie,
@@ -26,6 +28,21 @@ code{font:inherit}
 """
 RAENDER_MM = {"oben": 20, "unten": 20, "links": 25, "rechts": 20}
 SEITENZAHL = "Seite {k} von {n}"           # unten rechts; "" = keine Seitenzahlen
+FOLIEN_CSS = """
+body{font:20pt/1.35 Helvetica,Arial,sans-serif}h1{font-size:34pt;margin:0 0 18px}h2{font-size:28pt;margin:0 0 18px}
+h3{font-size:22pt}p{text-align:left;hyphens:manual;-webkit-hyphens:manual}td,th{font-size:16pt}
+h1,h2{break-before:page;page-break-before:always}body>:first-child{break-before:auto;page-break-before:auto}
+"""
+FOLIEN_MM = (338.7, 190.5)                 # 16:9 wie PowerPoint (13,33 x 7,5 Zoll)
+BROWSER = [                                # erster gefundener gewinnt; WIKI_BROWSER geht vor
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "msedge", "google-chrome", "chromium", "chromium-browser", "/opt/pw-browsers/chromium",
+]
 # ===================================
 
 class Unbekannt(Exception):
@@ -151,10 +168,21 @@ def zusammenhalten(s):
     s = re.sub(r"((?:<h[1-3]>[^\n]*</h[1-3]>(?:\n|$))+)", lambda m: f'<div class="kh">{m[1].strip()}</div>\n', s)
     return re.sub(r"(<p>[^\n]*[,:]</p>)\n(?=<[ou]l\b)", r'<div class="ki">\1</div>\n', s)
 
-def als_html(md):
+def als_html(md, folien=False, seitencss=""):
+    """folien: keine Ueberschriften-Gruppen, jede #- und ##-Ueberschrift beginnt eine Seite."""
     md = re.sub(r"<!--.*?-->", "", md.replace("\r\n", "\n").replace("\x00", ""), flags=re.S)
-    return ('<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>' + CSS +
-            "</style></head><body>\n" + zusammenhalten(wandle(md.split("\n"))) + "\n</body></html>\n")
+    if folien:
+        md = re.sub(r"^:::+ *\{?\.?notes\}? *\n.*?^:::+ *$", "", md, flags=re.M | re.S)
+    kopf = re.match(r"\A---\n(.*?)\n---\n", md, re.S)             # pandoc-Kopf (YAML): Titel drucken, Rest nicht
+    if kopf:
+        f = dict(re.findall(r"^(title|subtitle|author|date):\s*\"?(.*?)\"?\s*$", kopf[1], re.M))
+        md = (f"# {f['title']}\n\n" if f.get("title") else "") + "".join(
+            f"{f[k]}\n\n" for k in ("subtitle", "author", "date") if f.get(k)) + md[kopf.end():]
+    if folien:
+        md = re.sub(r"!\[([^\]]*)\]\([^)]*\)", lambda m: f"*Bild: {m[1] or 'ohne Beschreibung'}*", md)
+    return ('<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>' + CSS + (FOLIEN_CSS if folien else "") +
+            seitencss + "</style></head><body>\n" + (wandle if folien else lambda z: zusammenhalten(wandle(z)))(md.split("\n")) +
+            "\n</body></html>\n")
 
 assert inline("**a** *b*") == "<strong>a</strong> <em>b</em>" and inline("2 * 3 * 4") == "2 * 3 * 4"
 
@@ -170,15 +198,55 @@ def drucker():
             sys.exit("ABBRUCH: html2pdf.swift laesst sich nicht uebersetzen:\n" + r.stderr[-1500:])
     return ziel
 
+def browser():
+    import shutil
+    for b in [os.environ.get("WIKI_BROWSER", "")] + BROWSER:
+        if b and (os.path.isfile(b) or shutil.which(b)):
+            return b if os.path.isfile(b) else shutil.which(b)
+    return None
+
+def browser_css(folien, stempel=""):
+    """Seitengroesse, Raender und Seitenzahl als CSS (Seitenrand-Boxen: Chrome und Edge ab Version 131)."""
+    breite, hoehe = FOLIEN_MM if folien else (210, 297)
+    r = {k: 12 for k in RAENDER_MM} if folien else RAENDER_MM
+    zahl = ""
+    if SEITENZAHL:
+        teile = re.split(r"(\{k\}|\{n\})", SEITENZAHL)
+        inhalt = " ".join({"{k}": "counter(page)", "{n}": "counter(pages)"}.get(t, '"' + t.replace('"', "") + '"')
+                          for t in teile if t)
+        zahl = f"@bottom-right{{content:{inhalt};font:9pt Helvetica,Arial,sans-serif;vertical-align:middle}}"
+    if stempel:
+        zahl += f"@top-center{{content:\"{stempel.replace(chr(34), '')}\";font:bold 10pt Helvetica,Arial,sans-serif;color:#c00000}}"
+    return (f"@page{{size:{breite}mm {hoehe}mm;margin:{r['oben'] + (6 if stempel else 0)}mm {r['rechts']}mm {r['unten']}mm {r['links']}mm;{zahl}}}"
+            "html{-webkit-print-color-adjust:exact}")
+
+def drucke_browser(q, ziel):
+    b = browser()
+    if not b:
+        sys.exit("ABBRUCH: kein Browser fuer den PDF-Druck gefunden (Edge, Chrome oder Chromium). "
+                 "Pfad in WIKI_BROWSER setzen oder python3 tools/umgebung.py ansehen.")
+    with tempfile.TemporaryDirectory() as profil:
+        befehl = [b, "--headless", "--disable-gpu", "--no-sandbox", "--no-first-run", f"--user-data-dir={profil}",
+                  "--no-pdf-header-footer", "--print-to-pdf-no-header", f"--print-to-pdf={ziel}",
+                  "file:///" + os.path.abspath(q).replace(os.sep, "/").lstrip("/")]
+        try:
+            return subprocess.run(befehl, capture_output=True, text=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            sys.exit("ABBRUCH: Browser-Druck haengt (120 s).")
+
 def main():
     ap = argparse.ArgumentParser(description="Markdown nach A4-PDF")
     ap.add_argument("quelle")
     ap.add_argument("ziel")
     ap.add_argument("--html", help="Zwischenergebnis zusaetzlich speichern")
+    ap.add_argument("--folien", action="store_true", help="Querformat 16:9, eine Folie je ##-Ueberschrift")
+    ap.add_argument("--stempel", default="", help="Text oben auf jeder Seite (nur Browser-Druck, z. B. Probe-Stempel)")
     a = ap.parse_args()
+    import shutil
+    weg = "browser" if a.folien or a.stempel or os.environ.get("WIKI_PDF") == "browser" or not shutil.which("swiftc") else "webkit"
     with open(a.quelle, encoding="utf8") as h:
         try:
-            seite = als_html(h.read())
+            seite = als_html(h.read(), a.folien, browser_css(a.folien, a.stempel) if weg == "browser" else "")
         except Unbekannt as e:
             sys.exit(f"ABBRUCH: {a.quelle} {e}")
     if a.html:
@@ -191,10 +259,14 @@ def main():
         with open(q, "w", encoding="utf8") as h:
             h.write(seite)
         punkte = [str(RAENDER_MM[k] * 72 / 25.4) for k in ("oben", "unten", "links", "rechts")]
-        try:
-            r = subprocess.run([drucker(), q, os.path.abspath(a.ziel), *punkte, SEITENZAHL], capture_output=True, text=True, timeout=90)
-        except subprocess.TimeoutExpired:
-            sys.exit("ABBRUCH: Druck haengt (90 s). In einer Sitzung ohne grafische Anmeldung laeuft WebKit nicht.")
+        if weg == "browser":
+            r = drucke_browser(q, os.path.abspath(a.ziel))
+        else:
+            try:
+                r = subprocess.run([drucker(), q, os.path.abspath(a.ziel), *punkte, SEITENZAHL],
+                                   capture_output=True, text=True, timeout=90)
+            except subprocess.TimeoutExpired:
+                sys.exit("ABBRUCH: Druck haengt (90 s). In einer Sitzung ohne grafische Anmeldung laeuft WebKit nicht.")
     if r.returncode or not os.path.exists(a.ziel) or os.path.getsize(a.ziel) == 0:
         sys.exit(f"ABBRUCH: kein PDF erzeugt. {r.stderr.strip()[-500:]}")
 

@@ -11,7 +11,8 @@
 Ziel, Frist und Empfänger stehen in CLAUDE.md.
 </kontext>
 <einstieg>
-Lies wiki/overview.md und die dort genannte Arbeitsfassung. Andere Fassungen gelten nicht.
+Lies wiki/overview.md und die dort genannten Arbeitsfassungen. Andere Fassungen gelten nicht.
+Je Ergebnis das Profil in formate/ (Abschnitt „Prüfperspektiven“) und das gebaute Probe-Ergebnis in ausgabe/.
 </einstieg>
 <ausgangslage>
 Was schon geprüft ist und welche Änderungen seit der letzten Prüfrunde dazukamen, ermittelst du selbst

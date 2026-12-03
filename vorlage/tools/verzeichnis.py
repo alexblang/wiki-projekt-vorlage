@@ -2,10 +2,10 @@
 """Schreibt wiki/verzeichnis.md: Inhaltsverzeichnis (Abschnitt -> Seite im Text und im Paket, zitierte Anlagen)
 und Anlagenverzeichnis (Nr., Titel, Seiten im Paket, zitiert in Abschnitt, Datei) der Arbeitsfassung. Nur fuer dich, nicht zum Versand.
 Start im Projektordner oder von ueberall:  python3 tools/verzeichnis.py [--paket PDF] [--seiten ausgabe/seiten.md]
-Optional am Ende von tools/build.sh:      python3 tools/verzeichnis.py || echo "Verzeichnis nicht erzeugt"
+Optional am Ende von tools/build.py:      python3 tools/verzeichnis.py || echo "Verzeichnis nicht erzeugt"
 Exit 0 = geschrieben, 1 = geschrieben, aber Pruefhinweise (siehe Ende der Datei und Konsole), 2 = nicht moeglich.
 
-Liest nur: Arbeitsfassung (wiki/overview.md), TEILE in tools/build.sh, ausgabe/seiten.md, das Paket.
+Liest nur: Arbeitsfassung (wiki/overview.md), TEILE in tools/build.py, ausgabe/seiten.md, das Paket.
 Schreibt nur die eine Ausgabedatei AUSGABE. Seite einer Ueberschrift = Textsuche im Bereich der Arbeitsfassung im Paket.
 Grenzen: nur Ueberschriften bis Ebene 3; findet es eine Ueberschrift nicht (z. B. weil der Satz sie anders umbricht), steht „?“
 und ein Pruefhinweis da. Anlagen werden aus „Anlage N“ im Text erkannt (wie tools/anlagen-check.py). Das Paket muss zur
@@ -14,8 +14,8 @@ import argparse, datetime, os, re, subprocess, sys, urllib.parse
 
 # ===== KONFIGURATION (Pfade ab Projektordner) =====
 STATUS = "wiki/overview.md"                 # nennt: **Arbeitsfassung:** `wiki/datei.md`
-BUILD = "tools/build.sh"                    # enthaelt TEILE=( ... ) und ARBEIT="..."
-SEITEN = "ausgabe/seiten.md"                # schreibt build.sh bei jedem Bau
+BUILD = "tools/build.py"                    # enthaelt TEILE = [ ... ] und ARBEIT = "..."
+SEITEN = "ausgabe/seiten.md"                # schreibt build.py bei jedem Bau
 AUSGABE = "wiki/verzeichnis.md"             # einzige Ausgabedatei (in wiki/index.md eintragen)
 ANLAGEN_UEBERSCHRIFT = "Anlagen"            # Teil der Ueberschrift mit der Anlagenliste; "" = es gibt keine Liste
 EBENEN = 3                                  # Ueberschriften bis zu dieser Ebene
@@ -88,16 +88,16 @@ ARBEIT = m[1]
 text = re.sub(r"<!--.*?-->", "", lies(ARBEIT), flags=re.S)
 
 build = lies(BUILD)
-blk = re.search(r"^TEILE=\((.*?)^\)", build, re.M | re.S)
+blk = re.search(r"^TEILE\s*=\s*[(\[](.*?)^[)\]]", build, re.M | re.S)
 if not blk:
-    abbruch(f"{BUILD}: Block TEILE=( ... ) nicht gefunden")
-va = re.search(r'^ARBEIT="([^"]+)"', build, re.M)
+    abbruch(f"{BUILD}: Block TEILE = [ ... ] nicht gefunden")
+va = re.search(r'^ARBEIT\s*=\s*"([^"]+)"', build, re.M)
 teile = []
 for z in blk[1].splitlines():
     z = z.strip()
     if not z or z.startswith("#"):
         continue
-    z = z.strip('"').replace("${ARBEIT}", va[1] if va else "").replace("$ARBEIT", va[1] if va else "")
+    z = z.rstrip(",").strip('"').replace("${ARBEIT}", va[1] if va else "").replace("$ARBEIT", va[1] if va else "")
     art, _, rest = z.partition("|")
     quelle, _, label = rest.partition("|")
     teile.append((art, quelle, label or os.path.basename(quelle)))
@@ -106,7 +106,7 @@ seiten_datei = a.seiten or SEITEN
 st = lies(seiten_datei)
 reg = [(int(z[1]), int(z[2]), z[3]) for z in re.finditer(r"^\| (\d+)–(\d+) \| (.+?) \|$", st, re.M)]
 if not reg:
-    abbruch(f"{seiten_datei} enthaelt keine Seitentabelle (bash tools/build.sh)")
+    abbruch(f"{seiten_datei} enthaelt keine Seitentabelle (python3 tools/build.py)")
 if len(reg) != len(teile):
     abbruch(f"{seiten_datei} hat {len(reg)} Teile, TEILE in {BUILD} hat {len(teile)}: neu bauen")
 paket = a.paket

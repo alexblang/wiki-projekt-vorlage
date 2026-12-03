@@ -1,6 +1,6 @@
 #!/bin/bash
 # Teilt das Endpaket in Upload-Dateien: je Datei hoechstens MAX_MB, insgesamt hoechstens MAX_DATEIEN Dateien.
-# Geteilt wird bevorzugt an den Grenzen der Teile (Tabelle in ausgabe/seiten.md, schreibt build.sh); nur ein Teil,
+# Geteilt wird bevorzugt an den Grenzen der Teile (Tabelle in ausgabe/seiten.md, schreibt build.py); nur ein Teil,
 # der allein zu gross ist, wird mitten durch geteilt (Meldung). Nichts wird komprimiert oder veraendert:
 # pdfseparate und pdfunite kopieren die Seiten. Rohquellen und Paket werden nur gelesen.
 #
@@ -50,8 +50,8 @@ case "$NAME_MUSTER" in *"{k}"*"{n}"*|*"{n}"*"{k}"*) ;; *) fehler "NAME_MUSTER br
 LIMIT=$(awk -v m="$MAX_MB" 'BEGIN{printf "%d", m*1048576}'); [ "$LIMIT" -gt 0 ] || fehler "MAX_MB unbrauchbar: $MAX_MB"
 case "$MAX_DATEIEN" in ""|*[!0-9]*|0) fehler "MAX_DATEIEN unbrauchbar: $MAX_DATEIEN";; esac
 
-[ -f "$PAKET" ] || fehler "Paket nicht gefunden: $PAKET (erst FINAL=1 bash tools/build.sh)"
-case "$(basename "$PAKET")" in *probe*|*PROBE*) [ -n "$PROBE" ] || fehler "$PAKET ist ein Probe-Paket (Stempel). Erst FINAL=1 bash tools/build.sh, oder --probe bewusst angeben.";; esac
+[ -f "$PAKET" ] || fehler "Paket nicht gefunden: $PAKET (erst python3 tools/build.py --final)"
+case "$(basename "$PAKET")" in *probe*|*PROBE*) [ -n "$PROBE" ] || fehler "$PAKET ist ein Probe-Paket (Stempel). Erst python3 tools/build.py --final, oder --probe bewusst angeben.";; esac
 seiten(){ pdfinfo "$1" | awk '/^Pages/{print $2}'; }
 gross(){ wc -c < "$1" | tr -d ' '; }
 N=$(seiten "$PAKET"); [ "$N" -gt 0 ] || fehler "Paket nicht lesbar: $PAKET"
@@ -104,7 +104,7 @@ K=${#GV[@]}
 echo "Plan: $K Datei(en) aus $N Seiten (Grenze $MAX_MB MB, hoechstens $MAX_DATEIEN Dateien)"
 if [ "$K" -gt "$MAX_DATEIEN" ]; then
   for ((k=0; k<K; k++)); do echo "  S. ${GV[$k]}–${GB[$k]}" >&2; done
-  echo "FEHLER: $K Dateien noetig, erlaubt sind $MAX_DATEIEN. Es wurde nichts geschrieben und nichts geloescht. Moeglich: Scan-DPI senken (DPI in tools/build.sh), Anlagen nachreichen oder MAX_DATEIEN mit dem Portal klaeren." >&2
+  echo "FEHLER: $K Dateien noetig, erlaubt sind $MAX_DATEIEN. Es wurde nichts geschrieben und nichts geloescht. Moeglich: Scan-DPI senken (DPI in tools/build.py), Anlagen nachreichen oder MAX_DATEIEN mit dem Portal klaeren." >&2
   exit 1
 fi
 

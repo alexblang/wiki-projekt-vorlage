@@ -7,3 +7,6 @@ ausgabe/
 .DS_Store
 __pycache__/
 *.pyc
+# Office- und LibreOffice-Sperrdateien
+~$*
+.~lock*

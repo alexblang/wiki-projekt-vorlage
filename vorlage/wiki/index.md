@@ -11,6 +11,7 @@
 - [Quellenkonflikte](quellenkonflikte.md)
 - [Änderungsliste](aenderungen.md)
 - [Übergabe-Vorlage](uebergabe-VORLAGE.md)
+- [Team](team.md): nur bei gemeinsamen Projekten, sonst Zeile und Datei löschen
 
 ## Quellen
 - [Inventar](quellen/inventar.md)
