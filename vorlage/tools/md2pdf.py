@@ -6,7 +6,8 @@ jede ##-Ueberschrift beginnt eine neue Folie, Bloecke ::: notes ... ::: (Spreche
 
 Kann: # bis ###, Absaetze, **fett**, *kursiv*, `code`, [Link](ziel) (nur der Text wird gedruckt),
 Listen mit - oder 1. (eingerueckt auch verschachtelt), Tabellen, > Zitatblock, --- als Linie,
-Zeilenumbruch durch Backslash oder zwei Leerzeichen am Zeilenende, <!-- Kommentare --> (werden entfernt).
+Zeilenumbruch durch Backslash oder zwei Leerzeichen am Zeilenende, <!-- Kommentare --> (werden entfernt),
+![Beschreibung](pfad) fuer PNG, JPG, GIF, SVG, WEBP (eingebettet; Pfad relativ zur Quelle oder zu --basis).
 Bei allem anderen bricht es ab, statt es roh zu drucken."""
 import argparse, hashlib, html, os, re, subprocess, sys, tempfile
 
@@ -21,7 +22,7 @@ table{border-collapse:collapse;width:99.5%;margin:6px 0 12px}
 td,th{border:1px solid #999;padding:4px 6px;text-align:left;vertical-align:top;font-size:9.5pt}
 tr{break-inside:avoid;page-break-inside:avoid}
 blockquote{margin:6px 0 10px 1.5em}hr{border:0;border-top:1px solid #ccc;margin:22px 0 16px}
-code{font:inherit}
+code{font:inherit}img.bild{display:block;max-width:100%;max-height:120mm;margin:8px auto;break-inside:avoid}
 /* WebKit ignoriert break-after:avoid. Deshalb nimmt der Block Platz fuer den Folgetext mit (Polster + negativer Rand). */
 .kh{break-inside:avoid;page-break-inside:avoid;padding-bottom:4.5em;margin-bottom:-4.5em}
 .ki{break-inside:avoid;page-break-inside:avoid;padding-bottom:3.2em;margin-bottom:-3.2em}
@@ -48,6 +49,27 @@ BROWSER = [                                # erster gefundener gewinnt; WIKI_BRO
 class Unbekannt(Exception):
     pass
 
+BASIS = "."                                # Ordner, gegen den Bildpfade aufgeloest werden (--basis)
+MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".svg": "image/svg+xml",
+        ".webp": "image/webp"}
+
+def bild(alt, pfad):
+    """Bild als eingebettete Daten (geht in WebKit und Browser, ohne Dateizugriff)."""
+    import base64
+    voll = os.path.normpath(os.path.join(BASIS, urllib_unquote(pfad.strip("<>"))))
+    art = MIME.get(os.path.splitext(voll)[1].lower())
+    if not art:
+        raise Unbekannt(f"Bildformat nicht unterstuetzt: {pfad} (PNG, JPG, GIF, SVG, WEBP)")
+    if not os.path.isfile(voll):
+        raise Unbekannt(f"Bild fehlt: {voll}")
+    with open(voll, "rb") as h:
+        daten = base64.b64encode(h.read()).decode()
+    return f'<img class="bild" alt="{html.escape(alt)}" src="data:{art};base64,{daten}">'
+
+def urllib_unquote(t):
+    import urllib.parse
+    return urllib.parse.unquote(t)
+
 def inline(s):
     stuecke = []
     def merken(t):                      # Code vor weiterer Ersetzung schuetzen
@@ -55,8 +77,9 @@ def inline(s):
         return f"\x00{len(stuecke) - 1}\x00"
     s = re.sub(r"`([^`]+)`", lambda m: merken("<code>" + html.escape(m[1], quote=False) + "</code>"), s)
     s = re.sub(r"\\([\\`*_\[\]#>|-])", lambda m: merken(html.escape(m[1])), s)
+    s = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)", lambda m: merken(bild(m[1], m[2])), s)
     if re.search(r"!\[|<[A-Za-z/]|\[\[|~~", s):
-        raise Unbekannt("Bild, HTML, Wikilink oder Durchstreichung")
+        raise Unbekannt("HTML, Wikilink, Durchstreichung oder unvollstaendiges Bild")
     s = html.escape(s, quote=False)
     s = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", s)
     s = re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", r"<strong>\1</strong>", s)
@@ -179,7 +202,7 @@ def als_html(md, folien=False, seitencss=""):
         md = (f"# {f['title']}\n\n" if f.get("title") else "") + "".join(
             f"{f[k]}\n\n" for k in ("subtitle", "author", "date") if f.get(k)) + md[kopf.end():]
     if folien:
-        md = re.sub(r"!\[([^\]]*)\]\([^)]*\)", lambda m: f"*Bild: {m[1] or 'ohne Beschreibung'}*", md)
+        md = re.sub(r"^<!--.*?-->\s*$", "", md, flags=re.M)
     return ('<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><style>' + CSS + (FOLIEN_CSS if folien else "") +
             seitencss + "</style></head><body>\n" + (wandle if folien else lambda z: zusammenhalten(wandle(z)))(md.split("\n")) +
             "\n</body></html>\n")
@@ -240,8 +263,11 @@ def main():
     ap.add_argument("ziel")
     ap.add_argument("--html", help="Zwischenergebnis zusaetzlich speichern")
     ap.add_argument("--folien", action="store_true", help="Querformat 16:9, eine Folie je ##-Ueberschrift")
+    ap.add_argument("--basis", help="Ordner fuer relative Bildpfade (Vorgabe: Ordner der Quelle)")
     ap.add_argument("--stempel", default="", help="Text oben auf jeder Seite (nur Browser-Druck, z. B. Probe-Stempel)")
     a = ap.parse_args()
+    global BASIS
+    BASIS = a.basis or os.path.dirname(os.path.abspath(a.quelle))
     import shutil
     weg = "browser" if a.folien or a.stempel or os.environ.get("WIKI_PDF") == "browser" or not shutil.which("swiftc") else "webkit"
     with open(a.quelle, encoding="utf8") as h:

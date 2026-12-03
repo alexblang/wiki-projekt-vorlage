@@ -7,11 +7,11 @@
 |---|---|---|
 | [schreiben](schreiben.md) | Schreiben an eine Stelle, mit Anlagen | PDF-Paket |
 | [dokument](dokument.md) | Strategie, Konzept, Bericht, Entscheidungsvorlage | PDF, Word |
-| [praesentation](praesentation.md) | Folien für einen Termin | PowerPoint, PDF |
+| [praesentation](praesentation.md) | Folien für einen Termin, auf Wunsch im Design der Mastervorlage | PowerPoint, PDF |
 | [tabelle](tabelle.md) | Vergleich, Budget, Kalkulation, Entscheidungsmatrix | Excel, PDF |
 | [video](video.md) | Erklär- oder Präsentationsvideo | Drehbuch-PDF, Sprechertext, Rohvideo |
 | [frei](frei.md) | alles andere | jedes Format von pandoc, PDF |
 
 - Ein Projekt darf mehrere Ergebnisse haben (z. B. Strategiepapier und Folien dazu). Je Ergebnis ein Eintrag in `ERGEBNISSE` in `tools/build.py` und eine Zeile `**Arbeitsfassung (name):**` in `wiki/overview.md`.
-- Gestaltungsvorlagen (z. B. die Firmenvorlage für Word oder PowerPoint) kommen nach `formate/vorlagen/` als `vorlage.docx` oder `vorlage.pptx`.
+- Gestaltungsvorlagen (z. B. die Mastervorlage der Firma für PowerPoint oder Word) kommen nach `formate/vorlagen/` als `vorlage.potx`/`vorlage.pptx` oder `vorlage.dotx`/`vorlage.docx`. Präsentationen entstehen dann direkt aus den Layouts des Masters.
 - Welche Ausgaben auf diesem Rechner gehen: `python3 tools/umgebung.py`.

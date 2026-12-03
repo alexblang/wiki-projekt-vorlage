@@ -102,6 +102,34 @@ Umgesetzt sind alle vier Bausteine. Getestet unter Linux an Kopien in einem Test
 
 **Noch offen, weil hier nicht prüfbar:** ein echter Lauf unter macOS (WebKit-Druck unverändert, Sprachausgabe fürs Video neu) und unter Windows (Edge-Druck, Pfade, `winget`-Befehle aus `umgebung.py`), und ein echter geteilter OneDrive- oder SharePoint-Ordner mit zwei Personen.
 
+## Nachtrag: Offizielle Mastervorlage (03.12.2026)
+Präsentationen entstehen jetzt im Design der Firmenvorlage, nicht mehr im Browser.
+- **Ablage:** Die Vorlage (`.potx` oder `.pptx`) kommt nach `formate/vorlagen/`. Liegt sie zentral auf dem Rechner, steht ihr Pfad als `Folienvorlage:` in der Umfeld-Datei. Für Word gilt dasselbe mit `.dotx` oder `.docx` und `Wordvorlage:`.
+- **Bau:** `tools/folien.py` füllt die Layouts der Vorlage. Titel, Abschnitt, Inhalt, Zwei Spalten, Bild und Nur Titel werden über deutsche und englische Layoutnamen gefunden, sonst über die Art der Platzhalter. Logo, Hintergrund, Schriften und Farben kommen aus dem Master. Fußzeile, Datum und Foliennummer werden aus dem Layout übernommen. Beispielfolien der Vorlage fliegen raus.
+- **Kontrolle:** `python3 tools/folien.py --layouts --vorlage <datei>` zeigt, welches Layout wofür genommen wird. Passt eine Zuordnung nicht, wird sie in der KONFIGURATION von `folien.py` per Nummer festgelegt.
+- **PDF im Design:** unter Windows über PowerPoint selbst, sonst über LibreOffice. Ohne beides entsteht ein schlichtes Browser-PDF mit Warnung.
+- **Warnungen statt stiller Fehler:** zu viele Punkte, zu lange Zeilen oder Titel meldet der Build, damit nichts unbemerkt aus dem Platzhalter läuft.
+
+Getestet mit einer selbst gebauten Testvorlage (deutsche Layoutnamen, Logobalken, Fußzeile „Vertraulich“, fünf Beispielfolien) und ohne Vorlage. **Tragende Annahme:** Die Firmenvorlage nutzt echte Platzhalter in ihren Layouts. Hat sie stattdessen nur frei gezeichnete Textfelder, findet `folien.py` keine Inhaltsfläche und fällt auf Standardpositionen zurück; dann muss die Zuordnung von Hand festgelegt werden.
+
+## Review aus mehreren Perspektiven (03.12.2026)
+Befunde aus dem Durchgang nach der Umsetzung. „Behoben“ heißt: geändert und an Kopien getestet.
+
+| Perspektive | Befund | Stand |
+| --- | --- | --- |
+| Nutzer im Alltag | Ein Bild im Dokument brach den PDF-Bau ab. | behoben: Bilder werden eingebettet |
+| Nutzer im Alltag | Zwei Klickrunden beim Aufsetzen sind Reibung. | offen, deine Entscheidung (siehe unten) |
+| Kollegin ohne Claude | Von Hand nachbearbeitete PowerPoint in `ausgabe/` wäre beim nächsten Build überschrieben worden. | behoben: Prüfsummen in `ausgabe/.gebaut.json`, geänderte Dateien wandern nach `beitraege/aus-ausgabe/` |
+| Team mit Claude | Die Sperre konnte mitten in einer langen Session ablaufen. | behoben: `sperre.py pruefen` vor jedem Schreiben, verlängert selbst; Build nur mit Sperre |
+| Team mit Claude | Ausgangsfassung und Original laufen auseinander, wenn jemand weiter im Original arbeitet. | behoben: Absprache in `wiki/team.md`, welche Fassung gilt |
+| Technik | Konfliktmuster schlugen bei Namen wie „Konfliktanalyse.md“ oder kurzen Rechnernamen an. | behoben: Muster eingeengt; „ (1)“ bleibt nur ein Verdacht in der Bestandsaufnahme |
+| Technik | Die Sperre ist eine Datei, kein Schloss. Zwei fast gleichzeitige Zugriffe erzeugen eine Konfliktkopie. | offen, bewusst so; der Pflege-Check meldet die Kopie |
+| Design | LibreOffice ersetzt Firmenschriften, die nicht installiert sind. | offen: maßgeblich ist das PDF aus PowerPoint oder die PPTX |
+| Design | Text kann aus einem Platzhalter laufen. | teilweise: Warnungen im Build, keine automatische Verkleinerung |
+| IT und Firmenrechner | Python, pandoc und Co. sind auf Firmen-Windows oft nicht installierbar, `winget` gesperrt. | offen: mit der IT klären; `umgebung.py` zeigt, was ohne geht |
+| Datenschutz | Arbeitsinhalte dürfen nur in die vom Arbeitgeber erlaubten Werkzeuge. | offen, Regel des Arbeitgebers; die Vorlage selbst bleibt themenfrei |
+| Kennzeichnung | Vertraulichkeitsstufen (Microsoft Purview o. ä.) setzt das Werkzeug nicht. | Hinweis im Kochbuch: Label von Hand in Office setzen |
+
 ## Was bewusst nicht drin ist
 - Echtzeit-Zusammenarbeit wie in Google Docs. Das leistet ein Ordner mit Dateien nicht; dafür gibt es die Sperre.
 - Fertig produziertes Video mit Schnitt, Musik und Animation. Das Rohvideo dient zum Abstimmen.
@@ -111,4 +139,5 @@ Umgesetzt sind alle vier Bausteine. Getestet unter Linux an Kopien in einem Test
 - Git in Sync-Ordnern: [Microsoft Tech Community, „OneDrive is corrupting my git repositories“](https://techcommunity.microsoft.com/discussions/onedriveforbusiness/onedrive-is-corrupting-my-git-repositories/3898283), [MathWorks, Projects, Git and OneDrive](https://www.mathworks.com/matlabcentral/answers/2056649-projects-git-and-onedrive-repository-corruption), [Version Control and Cloud Drives](https://nolongerset.com/version-control-and-cloud-drives/). Überwiegend Erfahrungsberichte, keine offizielle Herstellerangabe.
 - OneDrive-Konfliktkopien mit Gerätenamen: [Microsoft, Troubleshoot sync issues](https://docs.microsoft.com/en-us/sharepoint/troubleshoot/sync/troubleshoot-sync-issues), [Microsoft Support, Duplicate files in OneDrive](https://support.microsoft.com/en-us/onedrive/duplicate-files-in-onedrive).
 - Seitenränder beim Drucken in Chrome ab 131: [Chrome for Developers, print margins](https://developer.chrome.com/blog/print-margins).
+- PowerPoint-Export als PDF über COM (`SaveAs` mit Format 32) und LibreOffice headless: Erinnerung, nicht gesucht. Unter Windows nicht getestet.
 - Namensmuster von Dropbox, Google Drive und Nextcloud: Erinnerung, nicht gesucht. Im Pflege-Check als ergänzbare Liste angelegt.

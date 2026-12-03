@@ -79,6 +79,7 @@ Läuft nebenbei ein kleineres Parallelprojekt: Es wird zuerst fertig und schreib
 ### Ergebnis und Format
 - [ ] Je Ergebnis ein Profil aus `formate/` gewählt (schreiben, dokument, praesentation, tabelle, video, frei) und gelesen. Mehrere Ergebnisse sind erlaubt.
 - [ ] Je Ergebnis: Arbeitsfassung als Markdown in `wiki/`, Eintrag in `ERGEBNISSE` (oder `ARBEIT`/`TEILE` beim Paket) in `tools/build.py`, Zeile `**Arbeitsfassung (name):**` in `overview.md`.
+- [ ] Gibt es eine offizielle Vorlage (Mastervorlage für PowerPoint, Wordvorlage): nach `formate/vorlagen/`, bei Folien die Layout-Zuordnung mit `tools/folien.py --layouts` geprüft und eine Probe angesehen.
 - [ ] `python3 tools/umgebung.py`: Was fehlt für die gewählten Ausgaben, kommt mit Installationsbefehl als Du-Punkt in `offene-punkte.md`.
 - [ ] Ohne Quellen: Zitat-Prüfung bleibt aus. Ohne Frist: Zieltermin vorschlagen, Meilensteine ohne T-Werte.
 
@@ -209,6 +210,7 @@ python3 tools/build.py --final
 - [ ] Dateinamen und Metadaten sauber. (G4)
 - [ ] Kanalgrenzen eingehalten. (F7)
 - [ ] Keine Arbeitsvermerke von Claude im Dokument. (G11)
+- [ ] Verlangt das Umfeld eine Vertraulichkeitskennzeichnung (Label, Klassifizierung), setzt sie der Nutzer in Office vor dem Versand (Umfeld-Datei). Claude setzt keine.
 - [ ] Endfassung: Prüfsumme ins Log, Vergleichskopie ins Archiv (für Rezept 2.6).
 - [ ] Späte Änderung: möglichst wenige Seiten neu. Claude nennt die geänderten Seiten. (G12)
 - [ ] `START-HIER.md` nachziehen.

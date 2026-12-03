@@ -29,12 +29,15 @@ ERGEBNISSE = [
     # {"name": "kalkulation", "format": "tabelle",     "quelle": "wiki/kalkulation.md", "ausgaben": ["xlsx", "pdf"]},
     # {"name": "video",     "format": "video",         "quelle": "wiki/drehbuch.md",  "ausgaben": ["pdf", "sprechertext", "mp4"]},
 ]
-# Gestaltungsvorlagen (z. B. Firmenvorlage), nur wenn die Datei existiert:
-VORLAGEN = {"docx": "formate/vorlagen/vorlage.docx", "pptx": "formate/vorlagen/vorlage.pptx"}
+# Gestaltungsvorlagen (z. B. Firmen-Mastervorlage), die erste vorhandene Datei gilt. Folien: Layout-Zuordnung oben in
+# tools/folien.py (LAYOUTS), Uebersicht mit: python3 tools/folien.py --layouts --vorlage <datei>
+VORLAGEN = {"docx": ["formate/vorlagen/vorlage.docx", "formate/vorlagen/vorlage.dotx"],
+            "pptx": ["formate/vorlagen/vorlage.pptx", "formate/vorlagen/vorlage.potx"]}
 # Rohvideo: Ton je Szene als <TON>/szene-01.m4a (mp3, wav, aiff gehen auch). SPRACHAUSGABE nur macOS (say).
 VIDEO = {"breite": 1920, "hoehe": 1080, "ton": "rohquellen/ton", "sprachausgabe": False, "woerter_je_sekunde": 2.2}
 # =========================
 
+HANDARBEIT = "beitraege/aus-ausgabe"        # hierhin rettet der Build Ergebnisse, die jemand von Hand geaendert hat
 HIER = os.path.dirname(os.path.abspath(__file__))
 os.chdir(os.path.join(HIER, ".."))
 sys.path.insert(0, HIER)
@@ -73,9 +76,10 @@ def platzhalter(quelle, probe):
 def ohne_kommentare(t):
     return re.sub(r"<!--.*?-->", "", t, flags=re.S)
 
-def md2pdf(quelle, ziel, folien=False, stempel=""):
+def md2pdf(quelle, ziel, folien=False, stempel="", basis=None):
+    """basis: Ordner der echten Arbeitsfassung, damit Bildpfade auch aus der Kopie im Temp-Ordner stimmen."""
     befehl = [PY, os.path.join(HIER, "md2pdf.py"), quelle, ziel] + (["--folien"] if folien else []) + (
-        ["--stempel", stempel] if stempel else [])
+        ["--stempel", stempel] if stempel else []) + (["--basis", basis] if basis else [])
     r = subprocess.run(befehl, capture_output=True, text=True)
     if r.returncode:
         abbruch(f"beim Bauen von {quelle}: {(r.stderr or r.stdout).strip()[-800:]}\n"
@@ -122,6 +126,7 @@ def paket(probe):
         return None
     brauche("pdfinfo", "PDF-Paket")
     out = OUT_PROBE if probe else OUT_FINAL
+    freimachen(out)
     with tempfile.TemporaryDirectory() as t:
         pdfs, tabelle, n = [], [], 1
         for i, teil in enumerate(TEILE, 1):
@@ -131,7 +136,7 @@ def paket(probe):
                 platzhalter(quelle, probe)
                 q = os.path.join(t, "q.md")
                 schreib(q, (f"**{STEMPEL}**\n\n" if probe else "") + lies(quelle))
-                md2pdf(q, z)
+                md2pdf(q, z, basis=os.path.dirname(os.path.abspath(quelle)))
             elif art == "scan":
                 if not os.path.isfile(quelle):
                     abbruch(f"{quelle} fehlt")
@@ -155,6 +160,7 @@ def paket(probe):
         ["# Seitenübersicht (vom Build erzeugt, nicht von Hand ändern)", "", f"Paket: `{out}`, {seiten(out)} Seiten", "",
          "| Seiten | Teil |", "|---|---|", *tabelle, "", "| Seite zum Unterschreiben oder Ausfüllen |", "|---|",
          *ausfuellen]) + "\n")
+    protokoll({out: pruefsumme(out)})
     print(lies("ausgabe/seiten.md"))
     if VERZEICHNIS:
         subprocess.run([PY, os.path.join(HIER, "verzeichnis.py")])
@@ -173,12 +179,100 @@ def mit_stempel(quelle, probe, t, art="md"):
     schreib(q, text)
     return q
 
+def vorlage_fuer(endung):
+    return next((v for v in VORLAGEN.get(endung, []) if os.path.isfile(v)), None)
+
+def als_dokument(pfad, t):
+    """Office-Vorlage (.dotx, .potx) in eine Kopie mit Dokument-Inhaltstyp wandeln (pandoc und python-pptx lesen nur die)."""
+    import zipfile
+    if not pfad.lower().endswith((".dotx", ".potx")):
+        return pfad
+    ziel = os.path.join(t, "vorlage" + (".docx" if pfad.lower().endswith(".dotx") else ".pptx"))
+    with zipfile.ZipFile(pfad) as zin, zipfile.ZipFile(ziel, "w", zipfile.ZIP_DEFLATED) as zout:
+        for e in zin.infolist():
+            daten = zin.read(e.filename)
+            if e.filename == "[Content_Types].xml":
+                daten = daten.replace(b"wordprocessingml.template.main+xml", b"wordprocessingml.document.main+xml")
+                daten = daten.replace(b"presentationml.template.main+xml", b"presentationml.presentation.main+xml")
+            zout.writestr(e, daten)
+    return ziel
+
 def pandoc(quelle, ziel, original, *extra):
     """original: Pfad der Arbeitsfassung; Bilder werden relativ zu ihrem Ordner gesucht."""
     brauche("pandoc", os.path.splitext(ziel)[1])
-    vorlage = VORLAGEN.get(os.path.splitext(ziel)[1][1:])
-    lauf(["pandoc", quelle, "-f", "markdown", "-o", ziel, f"--resource-path={os.path.dirname(os.path.abspath(original))}", *extra,
-          *(["--reference-doc", vorlage] if vorlage and os.path.isfile(vorlage) else [])])
+    with tempfile.TemporaryDirectory() as t:
+        vorlage = vorlage_fuer(os.path.splitext(ziel)[1][1:])
+        lauf(["pandoc", quelle, "-f", "markdown", "-o", ziel, f"--resource-path={os.path.dirname(os.path.abspath(original))}",
+              *extra, *(["--reference-doc", als_dokument(vorlage, t)] if vorlage else [])])
+
+def folien(quelle, ziel, probe):
+    vorlage = vorlage_fuer("pptx")
+    r = subprocess.run([PY, os.path.join(HIER, "folien.py"), quelle, ziel, *(["--vorlage", vorlage] if vorlage else []),
+                        *(["--stempel", STEMPEL] if probe else [])], capture_output=True, text=True)
+    if r.returncode:
+        abbruch(f"Folien aus {quelle}: {(r.stderr or r.stdout).strip()[-1200:]}")
+    WARNUNGEN.extend(z[9:] for z in r.stderr.splitlines() if z.startswith("WARNUNG: "))
+
+def office():
+    for p in [shutil.which("soffice"), shutil.which("libreoffice"), "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+              r"C:\Program Files\LibreOffice\program\soffice.exe"]:
+        if p and os.path.isfile(p):
+            return p
+    return None
+
+def pptx_zu_pdf(pptx, ziel):
+    """PDF im echten Design: Windows ueber PowerPoint, sonst LibreOffice. False, wenn keins von beiden geht."""
+    if platform.system() == "Windows" and shutil.which("powershell"):
+        befehl = ("$p = New-Object -ComObject PowerPoint.Application; "
+                  f"$d = $p.Presentations.Open('{os.path.abspath(pptx)}', $true, $false, $false); "
+                  f"$d.SaveAs('{os.path.abspath(ziel)}', 32); $d.Close(); $p.Quit()")
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", befehl], capture_output=True, text=True, timeout=180)
+        if r.returncode == 0 and os.path.isfile(ziel):
+            return True
+    so = office()
+    if not so:
+        return False
+    with tempfile.TemporaryDirectory() as t:
+        profil = "file:///" + os.path.join(t, "profil").replace(os.sep, "/").lstrip("/")
+        subprocess.run([so, f"-env:UserInstallation={profil}", "--headless", "--convert-to", "pdf", "--outdir", t,
+                        os.path.abspath(pptx)], capture_output=True, text=True, timeout=300)
+        erzeugt = os.path.join(t, os.path.splitext(os.path.basename(pptx))[0] + ".pdf")
+        if not os.path.isfile(erzeugt):
+            return False
+        shutil.move(erzeugt, ziel)
+    return True
+
+# ---------- Schutz vor Ueberschreiben von Handarbeit ----------
+PROTOKOLL = "ausgabe/.gebaut.json"
+
+def pruefsumme(p):
+    import hashlib
+    with open(p, "rb") as h:
+        return hashlib.sha256(h.read()).hexdigest()
+
+def protokoll(neu=None):
+    import json
+    alt = json.load(open(PROTOKOLL, encoding="utf8")) if os.path.isfile(PROTOKOLL) else {}
+    if neu is not None:
+        alt.update(neu)
+        with open(PROTOKOLL, "w", encoding="utf8") as h:
+            json.dump(alt, h, indent=1, sort_keys=True)
+    return alt
+
+def freimachen(ziel):
+    """Vor dem Bauen: Hat jemand die Datei seit dem letzten Bau geaendert, wird sie gerettet statt ueberschrieben."""
+    if not os.path.exists(ziel):
+        return
+    bekannt = protokoll().get(ziel)
+    if bekannt and bekannt != pruefsumme(ziel):
+        import datetime
+        os.makedirs(HANDARBEIT, exist_ok=True)
+        stamm, endung = os.path.splitext(os.path.basename(ziel))
+        rettung = os.path.join(HANDARBEIT, f"{stamm}_von-hand_{datetime.datetime.now():%Y-%m-%d_%H%M}{endung}")
+        shutil.move(ziel, rettung)
+        WARNUNGEN.append(f"{ziel} war von Hand geaendert und liegt jetzt in {rettung} (als Beitrag einarbeiten)")
+    else:
+        os.remove(ziel)          # nie ein altes Ergebnis als neues durchgehen lassen
 
 ZAHL = re.compile(r"^(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?\s*(%|€|EUR)?$")
 
@@ -341,18 +435,24 @@ def ergebnis(e, probe):
         for aus in e.get("ausgaben", ["pdf"]):
             endung = "txt" if aus == "sprechertext" else aus
             ziel = f"ausgabe/{name}{'-sprechertext' if aus == 'sprechertext' else ''}{'-probe' if probe else ''}.{endung}"
-            if os.path.exists(ziel):
-                os.remove(ziel)          # nie ein altes Ergebnis als neues durchgehen lassen
+            freimachen(ziel)
             if aus == "pdf" and fmt == "tabelle":
                 q = os.path.join(t, "lesen.md")
                 schreib(q, (f"**{STEMPEL}**\n\n" if probe else "") + re.sub(r"^## ", "### ", ohne_kommentare(lies(quelle)), flags=re.M))
-                md2pdf(q, ziel)
-            elif aus == "pdf" and fmt == "praesentation":   # Stempel oben auf jeder Folie
-                md2pdf(mit_stempel(quelle, False, t), ziel, folien=True, stempel=STEMPEL if probe else "")
+                md2pdf(q, ziel, basis=os.path.dirname(os.path.abspath(quelle)))
+            elif aus == "pdf" and fmt == "praesentation":
+                pptx = os.path.join(t, "folien.pptx")
+                if vorlage_fuer("pptx"):          # mit Mastervorlage: PDF aus der PowerPoint-Datei, im echten Design
+                    folien(quelle, pptx, probe)
+                if not (vorlage_fuer("pptx") and pptx_zu_pdf(pptx, ziel)):
+                    if vorlage_fuer("pptx"):
+                        WARNUNGEN.append(f"{ziel}: weder PowerPoint noch LibreOffice gefunden, PDF ohne Design der Vorlage")
+                    md2pdf(mit_stempel(quelle, False, t), ziel, folien=True, stempel=STEMPEL if probe else "",
+                           basis=os.path.dirname(os.path.abspath(quelle)))
             elif aus == "pdf":
-                md2pdf(mit_stempel(quelle, probe, t), ziel)
+                md2pdf(mit_stempel(quelle, probe, t), ziel, basis=os.path.dirname(os.path.abspath(quelle)))
             elif aus == "pptx":
-                pandoc(mit_stempel(quelle, probe, t, "folien"), ziel, quelle, "--slide-level=2")
+                folien(quelle, ziel, probe)
             elif aus == "xlsx":
                 xlsx(quelle, ziel, probe)
             elif aus == "mp4":
@@ -362,6 +462,7 @@ def ergebnis(e, probe):
             else:                        # docx und alles, was pandoc schreiben kann
                 pandoc(mit_stempel(quelle, probe, t), ziel, quelle, "--standalone")
             erzeugt.append(ziel)
+    protokoll({z: pruefsumme(z) for z in erzeugt})
     return erzeugt
 
 def main():

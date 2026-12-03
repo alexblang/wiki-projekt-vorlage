@@ -29,10 +29,9 @@ BEITRAEGE = "beitraege"                    # je Person ein Ordner; Eingearbeitet
 SPERRE = "SCHREIBSPERRE.md"                # fuehrt tools/sperre.py
 # Sync-Konfliktkopien (Dateiname). Ergaenzbar, z. B. um Rechnernamen der Beteiligten.
 KONFLIKT_MUSTER = [
-    r"conflicted copy", r"Konflikt", r"in Konflikt stehende Kopie", r"\.sync-conflict-", r"_conflict-",
+    r"\([^)]*(?:conflicted copy|[Kk]onflikt)[^)]*\)", r"\.sync-conflict-", r"_conflict-",
     r"-(DESKTOP|LAPTOP|PC|NB)-[A-Z0-9]{4,}(?=\.|$)", r"-(?i:MacBook|iMac|Mac-mini)[\w-]*(?=\.[^.]+$)",
-    r" \(\d+\)(?=\.[^.]+$)",                  # „Datei (1).pdf“ (Google Drive, Browser-Downloads)
-]
+]   # „Datei (1).pdf“ meldet nur tools/bestand.py als Verdacht: In Rohquellen ist das oft ein echter Name.
 # ==================================================
 
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -283,7 +282,9 @@ except OSError:
     hinweise.append("git nicht gefunden: Versionierung nicht geprueft.")
 
 # --- 6. Zusammenarbeit: Konfliktkopien, offene Dateien, Beitraege, Sperre ---
-muster = re.compile("|".join(f"(?:{x})" for x in KONFLIKT_MUSTER + [rf"-{re.escape(socket.gethostname().split('.')[0])}(?=\.[^.]+$)"]))
+rechner = socket.gethostname().split(".")[0]
+muster = re.compile("|".join(f"(?:{x})" for x in KONFLIKT_MUSTER +
+                             ([rf"-{re.escape(rechner)}(?=\.[^.]+$)"] if len(rechner) >= 5 else [])))
 for d, ds, fs in os.walk("."):
     ds[:] = [x for x in ds if not x.startswith(".") and os.path.normpath(os.path.join(d, x)) != os.path.normpath(ARCHIV)]
     for f in fs:

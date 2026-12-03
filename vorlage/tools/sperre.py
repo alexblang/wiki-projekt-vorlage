@@ -4,6 +4,8 @@ alle anderen lesen und liefern nach beitraege/<name>/ zu.
   python3 tools/sperre.py status                 wer schreibt gerade? Exit 0 = frei oder eigene, 2 = fremd und aktiv
   python3 tools/sperre.py nehmen [--stunden 3]   Sperre nehmen (eine abgelaufene darf uebernommen werden)
   python3 tools/sperre.py verlaengern [--stunden 3]
+  python3 tools/sperre.py pruefen                vor jedem Schreiben: Exit 0 nur mit eigener, gueltiger Sperre
+                                                 (verlaengert von selbst, wenn weniger als 30 Minuten bleiben)
   python3 tools/sperre.py abgeben                am Ende der Session
 Name: --name, sonst Umgebungsvariable WIKI_NAME, sonst Zeile „Name: …“ in ~/.config/wiki-projekt/umfeld.md.
 Grenze: Die Sperre ist eine Absprache ueber eine Datei, kein technisches Schloss. Der Sync braucht Sekunden bis Minuten.
@@ -64,7 +66,7 @@ def schreiben(wer, bis=None, notiz=""):
 
 def main():
     ap = argparse.ArgumentParser(description="Schreibsperre")
-    ap.add_argument("aktion", choices=["status", "nehmen", "verlaengern", "abgeben"])
+    ap.add_argument("aktion", choices=["status", "nehmen", "verlaengern", "pruefen", "abgeben"])
     ap.add_argument("--name")
     ap.add_argument("--stunden", type=float, default=STUNDEN)
     ap.add_argument("--erzwingen", action="store_true", help="fremde, noch aktive Sperre brechen (nur nach Absprache)")
@@ -77,8 +79,11 @@ def main():
             sys.exit(0)
         zustand = "aktiv" if aktiv else "ABGELAUFEN (darf uebernommen werden)"
         print(f"{s['Wer']} auf {s.get('Rechner', '?')}, seit {s.get('Seit', '?')}, bis {s.get('Bis', '?')}: {zustand}")
-        ich = os.environ.get("WIKI_NAME") or a.name
-        sys.exit(2 if aktiv and (not ich or ich != s["Wer"]) else 0)
+        try:
+            ich = name(a.name)
+        except SystemExit:
+            ich = None
+        sys.exit(2 if aktiv and ich != s["Wer"] else 0)
     ich = name(a.name)
     eigen = s is not None and s["Wer"] == ich
     bis = jetzt() + datetime.timedelta(hours=a.stunden)
@@ -94,6 +99,16 @@ def main():
             print(f"KONFLIKT: Sperre wurde inzwischen von {n and n['Wer']} genommen. Nur lesen.")
             sys.exit(2)
         print(f"Sperre genommen: {ich} bis {bis.strftime(FORMAT)}")
+    elif a.aktion == "pruefen":
+        if not (eigen and aktiv):
+            wer = f"{s['Wer']} bis {s['Bis']}" if s else "niemand"
+            print(f"NICHT SCHREIBEN: Die Sperre hat {wer}. Erst nehmen (python3 tools/sperre.py nehmen) oder Beitrag schreiben.")
+            sys.exit(2)
+        if s["bis"] - jetzt() < datetime.timedelta(minutes=30):
+            schreiben(ich, bis)
+            print(f"Sperre gilt, verlaengert bis {bis.strftime(FORMAT)}")
+        else:
+            print(f"Sperre gilt bis {s['Bis']}")
     elif a.aktion == "verlaengern":
         if not eigen:
             sys.exit(f"ABBRUCH: Die Sperre gehoert nicht {ich}.")

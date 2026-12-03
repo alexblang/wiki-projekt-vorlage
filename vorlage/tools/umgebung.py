@@ -26,7 +26,12 @@ PROGRAMME = {
     "LibreOffice": (lambda: shutil.which("soffice") or shutil.which("libreoffice") or os.path.exists(
                         "/Applications/LibreOffice.app") or os.path.exists(r"C:\Program Files\LibreOffice\program\soffice.exe"),
                     "brew install --cask libreoffice", "winget install TheDocumentFoundation.LibreOffice",
-                    "apt install libreoffice", "optional: Word/PowerPoint des Bestands als PDF ansehen"),
+                    "apt install libreoffice", "Folien-PDF im Design der Mastervorlage (Windows: PowerPoint reicht)"),
+    "PowerPoint (nur Windows)": (lambda: SYSTEM == "windows" and (os.path.exists(r"C:\Program Files\Microsoft Office\root\Office16\POWERPNT.EXE")
+                                 or os.path.exists(r"C:\Program Files (x86)\Microsoft Office\root\Office16\POWERPNT.EXE")),
+                                 "nicht noetig", "Microsoft Office", "nicht noetig", "Folien-PDF im Design der Mastervorlage"),
+    "python-pptx (Python)": (lambda: importlib.util.find_spec("pptx"), "pip3 install python-pptx", "py -m pip install python-pptx",
+                             "pip3 install python-pptx", "PowerPoint, auch im Design einer Mastervorlage"),
     "openpyxl (Python)": (lambda: importlib.util.find_spec("openpyxl"), "pip3 install openpyxl", "py -m pip install openpyxl",
                           "pip3 install openpyxl", "Excel-Tabellen"),
 }
@@ -35,7 +40,9 @@ AUSGABEN = {
     "PDF-Paket (schreiben)": ["poppler", "Swift (nur macOS)|Browser (Edge/Chrome)"],
     "Scans im Paket": ["poppler", "ImageMagick"],
     "dokument: PDF + Word": ["Swift (nur macOS)|Browser (Edge/Chrome)", "pandoc"],
-    "praesentation: PowerPoint + PDF": ["pandoc", "Browser (Edge/Chrome)"],
+    "praesentation: PowerPoint": ["python-pptx (Python)"],
+    "praesentation: PDF im Design der Vorlage": ["python-pptx (Python)", "LibreOffice|PowerPoint (nur Windows)"],
+    "praesentation: PDF schlicht (ohne Vorlage)": ["Browser (Edge/Chrome)"],
     "tabelle: Excel": ["openpyxl (Python)"],
     "video: Drehbuch": ["Swift (nur macOS)|Browser (Edge/Chrome)"],
     "video: Rohvideo": ["ffmpeg", "Browser (Edge/Chrome)"],
@@ -54,7 +61,7 @@ def main():
     fehlt = []
     for n, eintrag in PROGRAMME.items():
         ok = bool(eintrag[0]())
-        if not ok and n.startswith("Swift") and SYSTEM != "macos":
+        if not ok and ((n.startswith("Swift") and SYSTEM != "macos") or (n.startswith("PowerPoint") and SYSTEM != "windows")):
             continue
         print(f"  {'da   ' if ok else 'fehlt'}  {n}: {eintrag[4]}")
         if not ok:

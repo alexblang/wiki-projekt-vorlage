@@ -12,7 +12,7 @@ UNTERLAGE = {".pdf", ".jpg", ".jpeg", ".png", ".heic", ".tif", ".tiff", ".eml", 
 EIGENE_ARBEIT = {".docx", ".doc", ".pptx", ".ppt", ".key", ".pages", ".md", ".txt", ".xlsx", ".xls", ".numbers", ".odt", ".odp", ".ods", ".rtf"}
 ARBEIT_WOERTER = r"(?i)(entwurf|draft|notiz|konzept|gliederung|idee|v\d+\b|final|stand|ueberarb|überarb)"
 SYNC_ORTE = r"(?i)(onedrive|sharepoint|dropbox|google ?drive|mobile documents|icloud|nextcloud|box sync)"
-KONFLIKT = r"(?i)(conflicted copy|konflikt|\.sync-conflict-|_conflict-|-(desktop|laptop|pc|nb)-[a-z0-9]{4,}(?=\.|$)| \(\d+\)(?=\.[^.]+$))"
+KONFLIKT = r"(?i)(\([^)]*(conflicted copy|konflikt)[^)]*\)|\.sync-conflict-|_conflict-|-(desktop|laptop|pc|nb)-[a-z0-9]{4,}(?=\.|$)| \(\d+\)(?=\.[^.]+$))"
 VORLAGE = {"CLAUDE.md", "KOCHBUCH.md", "START-HIER.md", "README.md", "wiki", "tools", "prompts", "formate", "rohquellen",
            "ausgabe", "beitraege", "_duplikate", "SCHREIBSPERRE.md", ".gitignore"}
 UEBERSPRINGEN = {".DS_Store", "Thumbs.db", "desktop.ini", ".git", "__pycache__", ".obsidian", ".claude"}

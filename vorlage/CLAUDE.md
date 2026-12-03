@@ -47,7 +47,7 @@ Ziel: {{ZIEL}}
 
 ## Harte Regeln
 1. Rohquellen und Bestand nie inhaltlich ändern oder löschen. Rohquellen verschieben oder umbenennen nur beim Einlesen, mit Prüfsumme (SHA-256) vorher und nachher, nie überschreiben. Bestand, der an Ort und Stelle bleibt, wird nie verschoben oder umbenannt.
-2. Claude schreibt nur in `wiki/` und `START-HIER.md`. `ausgabe/` füllt das Build-Skript. Ausnahmen: Einsortieren beim Ingest, die Blöcke KONFIGURATION in `tools/build.py`, `tools/zitat-check.py` und (nur `BESTAND`) `tools/pflege-check.py`, eingearbeitete Beiträge nach `beitraege/<name>/erledigt/` verschieben, `SCHREIBSPERRE.md` über `tools/sperre.py`.
+2. Claude schreibt nur in `wiki/` und `START-HIER.md`. `ausgabe/` füllt das Build-Skript. Ausnahmen: Einsortieren beim Ingest, die Blöcke KONFIGURATION in `tools/build.py`, `tools/folien.py` (Layout-Zuordnung der Mastervorlage), `tools/zitat-check.py` und (nur `BESTAND`) `tools/pflege-check.py`, Gestaltungsvorlagen nach `formate/vorlagen/` kopieren, eingearbeitete Beiträge nach `beitraege/<name>/erledigt/` verschieben, `SCHREIBSPERRE.md` über `tools/sperre.py`.
 3. Jede Aussage trägt eine Fundstelle: Datei, bei PDFs mit Seite. Unbelegtes heißt „unbelegt“. Eine offene Lücke ist besser als eine glatte Erfindung. Setzungen und Ideen des Nutzers sind Angaben des Nutzers (Regel 9) und stehen auch so im Text; Beiträge anderer tragen „Beitrag Name, Datum“.
 4. Zitate wörtlich aus der Primärquelle oder erkennbar umschrieben. Nie Umformuliertes in Anführungszeichen. Sekundärquellen kennzeichnen. Normen und Messwerte nur aus dem Primärtext.
 5. Nichts versenden, unterschreiben oder datieren. Das macht der Nutzer.
@@ -91,11 +91,12 @@ Dublette heißt: gleiche SHA-256. Gleicher Text mit anderer Prüfsumme bleibt li
 Grundsatz: **ein Schreiber, viele Zulieferer.** Wer die Schreibsperre hat, ändert das Wiki. Alle anderen lesen und liefern zu. Personen und Rollen stehen in `wiki/team.md`.
 - **Wer bin ich:** Name laut Umfeld-Datei (`Name: …`) oder Umgebungsvariable `WIKI_NAME`. Fehlt beides, einmal fragen und `--name` mitgeben.
 - **Session-Beginn:** `python3 tools/sperre.py status`. Frei oder abgelaufen: `python3 tools/sperre.py nehmen` und normal arbeiten. Belegt: dem Nutzer sagen, wer bis wann schreibt; dann nur lesen und das Ergebnis der Session als Beitrag nach `beitraege/<eigener name>/JJJJ-MM-TT_thema.md` schreiben (Fundstellen wie im Wiki). Sonst nichts ändern.
-- **Lange Session:** vor Ablauf `python3 tools/sperre.py verlaengern`.
+- **Vor jedem Schreiben** (Änderungswelle, Ingest, Build, Sicherung): `python3 tools/sperre.py pruefen`. Exit 0 heißt weiter (verlängert bei Bedarf selbst), sonst nichts schreiben und dem Nutzer sagen, wer die Sperre hat. Auch `tools/build.py` läuft nur mit Sperre, sonst überschreiben sich zwei Builds in `ausgabe/`.
 - **Beiträge einarbeiten** (nur mit Sperre, bei jedem Pflege-Check-Befund „Beitrag nicht eingearbeitet“): Unterlagen per Ingest nach `rohquellen/`, Inhalte ins Wiki mit Fundstelle „Beitrag Name, Datum“, Entscheidungen anderer nicht übernehmen, sondern als Frage an den Nutzer. Danach die Datei nach `beitraege/<name>/erledigt/` und eine Zeile ins Log.
 - **Menschen ohne Claude** lesen `START-HIER.md` und die Probe-Ergebnisse in `ausgabe/`, legen Unterlagen in `rohquellen/eingang/` und Rückmeldungen (Notiz, kommentiertes PDF oder Word) in `beitraege/<name>/`.
 - **Konfliktkopien** (Pflege-Check „Sync-Konfliktkopie“): beide Fassungen vergleichen, Unterschiede dem Nutzer zeigen, nichts selbst verwerfen. Danach bleibt eine Fassung; die andere nach `wiki/archiv/`.
 - **Offene Office-Dateien** (`~$…`): Die Datei nicht gleichzeitig ändern oder verschieben.
+- **Von Hand geänderte Ergebnisse:** Ändert jemand eine Datei in `ausgabe/` (z. B. Folien in PowerPoint), rettet der Build sie nach `beitraege/aus-ausgabe/`, statt sie zu überschreiben. Die Änderungen arbeitest du wie einen Beitrag in die Arbeitsfassung ein. Soll ab jetzt die Office-Datei gelten, entscheidet der Nutzer (siehe Gültigkeit).
 - **Bestand im gemeinsamen Ordner:** Andere arbeiten darin weiter. „Bestand geändert“ heißt neu lesen, nicht Alarm.
 - **Session-Ende:** Sicherung, dann `python3 tools/sperre.py abgeben`.
 
