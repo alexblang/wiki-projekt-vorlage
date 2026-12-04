@@ -3,10 +3,15 @@
 Titel und Text landen in deren Platzhaltern; Schriften, Farben, Logos und Fusszeilen kommen aus dem Master.
   python3 tools/folien.py quelle.md ziel.pptx [--vorlage DATEI] [--stempel TEXT]
   python3 tools/folien.py --layouts --vorlage DATEI     Layouts der Vorlage mit Platzhaltern und Zuordnung zeigen
+  python3 tools/folien.py --katalog --vorlage DATEI     Beispielfolien katalogisieren (formate/vorlagen/katalog.md)
+                                                        und als Bilder ablegen (formate/vorlagen/muster/)
+Die Beispielfolien der Vorlage sind die Referenz: Mit <!-- muster: N --> entsteht eine Folie als Kopie von
+Beispielfolie N, mit allen Formen, Gruppen, Farben und Diagrammen; <!-- feld: K --> fuellt deren Felder (tools/muster.py).
 Aufbau der Quelle (formate/praesentation.md): YAML-Kopf (title, subtitle, author, date) wird die Titelfolie,
 # Abschnitt wird eine Abschnittsfolie, ## Titel eine Inhaltsfolie. Darunter Listen (auch eingerueckt und 1.),
 Absaetze, eine Tabelle, Bilder ![Beschreibung](pfad), ::: notes ... ::: fuer Sprechernotizen.
-Steuerung je Folie: <!-- layout: Name des Layouts --> und <!-- spalte --> (teilt den Inhalt in zwei Spalten).
+Steuerung je Folie: <!-- muster: N --> mit <!-- feld: K -->, sonst <!-- layout: Name --> und <!-- spalte --> (zwei Spalten).
+YAML-Kopf mit muster: N baut auch die Titelfolie als Kopie eines Musters.
 Braucht python-pptx (pip install python-pptx). Ohne Vorlage: schlichtes 16:9-Standardlayout."""
 import argparse, copy, os, re, shutil, sys, tempfile, zipfile
 
@@ -21,7 +26,8 @@ NAMEN = {                                  # werden der Reihe nach gesucht (Gros
     "bild": ["Bild mit Überschrift", "Picture with Caption", "Bild"],
     "nur_titel": ["Nur Titel", "Title Only"],
 }
-VORLAGE_FOLIEN_BEHALTEN = False            # Beispielfolien der Vorlage entfernen
+VORLAGE_FOLIEN_BEHALTEN = False            # Beispielfolien dienen als Muster; in der fertigen Datei stehen nur die eigenen
+                                           # Folien. True = Beispielfolien zusaetzlich am Ende behalten
 FUSSZEILE = True                           # Fusszeile, Foliennummer und Datum aus dem Layout uebernehmen
 GRENZEN = {"punkte": 7, "zeichen_zeile": 110, "zeichen_titel": 70}   # darueber: Warnung (Text laeuft sonst ueber)
 # =========================
@@ -58,6 +64,8 @@ def lies_folien(text):
     if kopf.get("title"):
         folien.append({"art": "titel", "titel": kopf["title"],
                        "text": [x for x in (kopf.get("subtitle"), kopf.get("author"), kopf.get("date")) if x]})
+        if kopf.get("muster", "").isdigit():
+            folien[-1].update(muster=int(kopf["muster"]), zeilen=folien[-1]["text"])
     aktuell = None
     notiz = False
     for z in text.split("\n"):
@@ -77,6 +85,8 @@ def lies_folien(text):
             notiz = True
         elif m := re.match(r"^<!--\s*layout:\s*(.+?)\s*-->\s*$", z):
             aktuell["layout"] = m[1]
+        elif m := re.match(r"^<!--\s*muster:\s*(\d+)\s*-->\s*$", z):
+            aktuell["muster"] = int(m[1])
         else:
             aktuell["zeilen"].append(z)
     for f in folien:
@@ -176,11 +186,10 @@ def zeige_layouts(prs):
                        for p in l.placeholders)
         print(f"{i:2}  {l.name:<35} {('<- ' + ', '.join(arten)) if arten else '':<28} [{ph}]")
 
-def entferne_folien(prs):
-    liste = prs.slides._sldIdLst
-    for sid in list(liste):
-        prs.part.drop_rel(sid.rId)
-        liste.remove(sid)
+def entferne_folien(prs, folien=None):
+    """Folien entfernen (Vorgabe: alle), samt Verweisen in Abschnitten."""
+    import muster
+    muster.entferne(prs, list(prs.slides) if folien is None else folien)
 
 # ---------- Folien fuellen ----------
 def runs(absatz, text):
@@ -373,16 +382,32 @@ def baue(quelle, ziel, vorlage, stempel_text):
     with tempfile.TemporaryDirectory() as t:
         if vorlage:
             prs = Presentation(als_pptx(vorlage, t))
-            if not VORLAGE_FOLIEN_BEHALTEN:
-                entferne_folien(prs)
         else:
             prs = leer()
+        beispiele = list(prs.slides)              # die Muster; erst am Ende aus der Ausgabe nehmen
+        if any(f.get("muster") for f in folien) and not beispiele:
+            sys.exit("ABBRUCH: <!-- muster --> braucht eine Vorlage mit Beispielfolien (--vorlage)")
         wahl, _ = waehle_layouts(prs)
         global FLAECHE
         FLAECHE = inhaltsflaeche(prs, wahl["inhalt"])
         nach_name = {l.name.strip().lower(): l for m in prs.slide_masters for l in m.slide_layouts}
+        import muster
         for f in folien:
-            fuege_folie(prs, f, wahl, nach_name, basis, stempel_text)
+            if f.get("muster"):
+                folie = muster.fuege_muster(prs, f, beispiele, basis, WARNUNGEN.append, stempel_text)
+            else:
+                fuege_folie(prs, f, wahl, nach_name, basis, stempel_text)
+        if beispiele and not VORLAGE_FOLIEN_BEHALTEN:
+            entferne_folien(prs, beispiele)
+            leere = prs.part._element                # Abschnitte der Vorlage sind jetzt leer: weg damit
+            for sec in list(leere.iter("{http://schemas.microsoft.com/office/powerpoint/2010/main}section")):
+                sec.getparent().remove(sec)
+        elif beispiele:                            # Beispielfolien hinter die eigenen
+            liste = prs.slides._sldIdLst
+            for sid in list(liste)[:len(beispiele)]:
+                liste.remove(sid)
+                liste.append(sid)
+        muster.abschnitte_ordnen(prs)
         if os.path.exists(ziel):
             os.remove(ziel)
         prs.save(ziel)
@@ -396,6 +421,8 @@ def main():
     ap.add_argument("--vorlage", help=".pptx oder .potx mit dem Master (Firmenvorlage)")
     ap.add_argument("--stempel", default="")
     ap.add_argument("--layouts", action="store_true", help="Layouts der Vorlage zeigen und beenden")
+    ap.add_argument("--katalog", nargs="?", const="formate/vorlagen/katalog.md",
+                    help="Beispielfolien katalogisieren (Vorgabe formate/vorlagen/katalog.md, Bilder daneben in muster/)")
     a = ap.parse_args()
     if a.vorlage and not os.path.isfile(a.vorlage):
         sys.exit(f"ABBRUCH: Vorlage fehlt: {a.vorlage}")
@@ -404,6 +431,21 @@ def main():
         from pptx import Presentation
         with tempfile.TemporaryDirectory() as t:
             zeige_layouts(Presentation(als_pptx(a.vorlage, t)) if a.vorlage else leer())
+        return
+    if a.katalog:
+        if not a.vorlage:
+            sys.exit("ABBRUCH: --katalog braucht --vorlage")
+        importiere()
+        import muster
+        from pptx import Presentation
+        with tempfile.TemporaryDirectory() as t:
+            pfad = als_pptx(a.vorlage, t)
+            prs = Presentation(pfad)
+            ordner = os.path.join(os.path.dirname(a.katalog) or ".", "muster")
+            bilder = muster.vorschau(pfad, ordner, len(prs.slides)) if len(prs.slides) else False
+            n = muster.katalog(prs, a.vorlage, a.katalog, ordner if bilder else None)
+        print(f"Katalog: {a.katalog} ({n} Beispielfolien)" +
+              (f", Bilder: {ordner}" if bilder else ", ohne Bilder (weder PowerPoint noch LibreOffice gefunden)"))
         return
     if not (a.quelle and a.ziel):
         ap.error("quelle und ziel fehlen")

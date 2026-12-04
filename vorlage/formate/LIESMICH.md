@@ -13,6 +13,6 @@
 | [frei](frei.md) | alles andere | jedes Format von pandoc, PDF |
 
 - Ein Projekt darf mehrere Ergebnisse haben (z. B. Strategiepapier und Folien dazu). Je Ergebnis ein Eintrag in `ERGEBNISSE` in `tools/build.py` und eine Zeile `**Arbeitsfassung (name):**` in `wiki/overview.md`.
-- Gestaltungsvorlagen (z. B. die Mastervorlage der Firma für PowerPoint oder Word) kommen nach `formate/vorlagen/` als `vorlage.potx`/`vorlage.pptx` oder `vorlage.dotx`/`vorlage.docx`. Präsentationen entstehen dann direkt aus den Layouts des Masters.
+- Gestaltungsvorlagen (z. B. die Mastervorlage der Firma für PowerPoint oder Word) kommen nach `formate/vorlagen/` als `vorlage.potx`/`vorlage.pptx` oder `vorlage.dotx`/`vorlage.docx`. Bei Präsentationen sind die Beispielfolien der Vorlage die Referenz: Folien entstehen als Kopie des passenden Musters, sonst aus den Layouts des Masters (`praesentation.md`).
 - **Selbst in der Office-Datei arbeiten:** Sag Claude, dass du in der PowerPoint oder im Word-Dokument weiterarbeiten willst, oder ändere einfach die gebaute Datei in `ausgabe/`. Claude fragt dann einmal, ob ab jetzt diese Datei gilt. Danach liegt sie in `dokumente/`, du und dein Team arbeiten darin (auch gleichzeitig in Microsoft 365), und Claude ändert sie nur nachvollziehbar: in Word als nachverfolgte Änderungen von „Claude“, in PowerPoint mit Sicherung und Eintrag in `wiki/aenderungen.md`. Das Markdown ist dann eingefroren.
 - Welche Ausgaben auf diesem Rechner gehen: `python3 tools/umgebung.py`.

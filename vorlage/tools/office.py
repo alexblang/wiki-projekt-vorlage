@@ -8,7 +8,8 @@
   python3 tools/office.py einfuegen DATEI.docx --nach N --text T [--stil NAME]     neuer Absatz nach Absatz N
   python3 tools/office.py loeschen DATEI --stelle N         Word: Absatz N, PowerPoint: Folie N
   python3 tools/office.py notiz DATEI.pptx --stelle N --text T                    Sprechernotiz von Folie N ersetzen
-  python3 tools/office.py folie DATEI.pptx --nach N --md "## Titel ..."           neue Folie im Layout der Vorlage
+  python3 tools/office.py folie DATEI.pptx --nach N --md "## Titel ..."           neue Folie; mit <!-- muster: N -->
+                                                           als Kopie einer Beispielfolie der Mastervorlage
   python3 tools/office.py zurueck DATEI [--liste]           letzte Sicherung zurueckholen
 Jede Aenderung: erst pruefen, dann Sicherung ausserhalb des Projektordners, dann schreiben, dann Zeile in
 wiki/aenderungen.md. Word-Aenderungen erscheinen als nachverfolgte Aenderungen von „Claude“ (annehmen oder ablehnen
@@ -521,18 +522,18 @@ def pptx_ersetzen(prs, alt, neu, stelle, alle):
     return [f"Folie {f[0]}, {f[1]}" for f in funde]
 
 def pptx_loeschen(prs, stelle):
-    liste = prs.slides._sldIdLst
-    ids = list(liste)
-    if not 1 <= stelle <= len(ids):
-        abbruch(f"--stelle {stelle}: es gibt die Folien 1 bis {len(ids)}")
+    import muster
+    if not 1 <= stelle <= len(prs.slides):
+        abbruch(f"--stelle {stelle}: es gibt die Folien 1 bis {len(prs.slides)}")
     folie = prs.slides[stelle - 1]
     titel = folie.shapes.title.text if folie.shapes.title is not None else ""
-    prs.part.drop_rel(ids[stelle - 1].rId)
-    liste.remove(ids[stelle - 1])
+    muster.entferne(prs, [folie])
+    muster.abschnitte_ordnen(prs)
     return titel
 
 def pptx_folie(prs, nach, md, datei):
-    import folien
+    """Neue Folie(n) nach Folie nach. Mit <!-- muster: N --> als Kopie der Beispielfolie N der Vorlage."""
+    import folien, muster
     neu = folien.lies_folien(md)
     if not neu:
         abbruch("--md enthaelt keine Folie (## Titel, darunter Punkte; Format wie in formate/praesentation.md)")
@@ -542,11 +543,25 @@ def pptx_folie(prs, nach, md, datei):
     liste = prs.slides._sldIdLst
     if not 0 <= nach <= len(liste):
         abbruch(f"--nach {nach}: es gibt die Folien 1 bis {len(liste)} (0 = ganz vorn)")
-    for k, f in enumerate(neu):
-        folien.fuege_folie(prs, f, wahl, nach_name, os.path.dirname(os.path.abspath(datei)))
-        sid = liste[-1]
-        liste.remove(sid)
-        liste.insert(nach + k, sid)
+    beispiele = []
+    with tempfile.TemporaryDirectory() as t:
+        if any(f.get("muster") for f in neu):
+            import build
+            from pptx import Presentation
+            vorlage = build.vorlage_fuer("pptx")
+            if not vorlage:
+                abbruch("<!-- muster --> braucht die Mastervorlage in formate/vorlagen/ (Katalog: formate/vorlagen/katalog.md)")
+            beispiele = list(Presentation(folien.als_pptx(vorlage, t)).slides)
+        basis = os.path.dirname(os.path.abspath(datei))
+        for k, f in enumerate(neu):
+            if f.get("muster"):
+                muster.fuege_muster(prs, f, beispiele, basis, folien.WARNUNGEN.append)
+            else:
+                folien.fuege_folie(prs, f, wahl, nach_name, basis)
+            sid = liste[-1]
+            liste.remove(sid)
+            liste.insert(nach + k, sid)
+    muster.abschnitte_ordnen(prs)
     for x in folien.WARNUNGEN:
         print("WARNUNG: " + x, file=sys.stderr)
     return [f["titel"] for f in neu]

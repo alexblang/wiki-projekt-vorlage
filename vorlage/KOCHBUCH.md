@@ -79,7 +79,7 @@ Läuft nebenbei ein kleineres Parallelprojekt: Es wird zuerst fertig und schreib
 ### Ergebnis und Format
 - [ ] Je Ergebnis ein Profil aus `formate/` gewählt (schreiben, dokument, praesentation, tabelle, video, frei) und gelesen. Mehrere Ergebnisse sind erlaubt.
 - [ ] Je Ergebnis: Arbeitsfassung als Markdown in `wiki/`, Eintrag in `ERGEBNISSE` (oder `ARBEIT`/`TEILE` beim Paket) in `tools/build.py`, Zeile `**Arbeitsfassung (name):**` in `overview.md`.
-- [ ] Gibt es eine offizielle Vorlage (Mastervorlage für PowerPoint, Wordvorlage): nach `formate/vorlagen/`, bei Folien die Layout-Zuordnung mit `tools/folien.py --layouts` geprüft und eine Probe angesehen.
+- [ ] Gibt es eine offizielle Vorlage (Mastervorlage für PowerPoint, Wordvorlage): nach `formate/vorlagen/`, bei Folien mit `tools/folien.py --katalog` analysiert (Katalog gelesen, Musterbilder angesehen; die Beispielfolien sind die Referenz), Layout-Zuordnung mit `--layouts` geprüft und eine Probe angesehen.
 - [ ] `python3 tools/umgebung.py`: Was fehlt für die gewählten Ausgaben, kommt mit Installationsbefehl als Du-Punkt in `offene-punkte.md`.
 - [ ] Ohne Quellen: Zitat-Prüfung bleibt aus. Ohne Frist: Zieltermin vorschlagen, Meilensteine ohne T-Werte.
 
@@ -329,6 +329,8 @@ Beschreibungen der Skripte: [tools/README.md](tools/README.md).
 | Sync-Dienst legt Konfliktkopien an („Datei-PCNAME.md“, „conflicted copy“) | Pflege-Check meldet sie; beide Fassungen vergleichen, Nutzer entscheidet | Plan 12/2026 |
 | Git-Repo im geteilten Cloud-Ordner wird beschädigt | Gemeinsam kein Git im Ordner, Sicherung lokal außerhalb | Plan 12/2026 |
 | Aufsetzen sortiert Dateien weg, die andere noch suchen | Bestandsaufnahme, Klickfrage „Bestand bleibt“ | Plan 12/2026 |
+| Firmenvorlage hat Dutzende Beispielfolien, gebaut wird trotzdem nur aus Layouts | Katalog und Bilder der Beispielfolien; Folien als Kopie des passenden Musters | Plan 12/2026 |
+| Beispielfolien löschen beschädigt Abschnitte, PowerPoint repariert beim Öffnen | Entfernen räumt Abschnitte und Vorführungen mit auf | Plan 12/2026 |
 | Nutzer feilt in PowerPoint, der nächste Build überschreibt es | Gebaute Dateien mit Prüfsumme; von Hand geänderte bleiben stehen; Übernahme als Office-Arbeitsfassung, Markdown eingefroren | Plan 12/2026 |
 | Claude ändert eine Datei, die gerade jemand in Microsoft 365 bearbeitet | `office.py` schreibt nicht in offene oder seit dem Lesen geänderte Dateien; bei gemeinsam bearbeiteten vorher fragen, sonst Kopie und in Word kombinieren | Plan 12/2026 |
 | Claudes Änderungen in Word sind nicht von eigenen zu unterscheiden | Nachverfolgte Änderungen mit Autor „Claude“, der Nutzer nimmt an oder lehnt ab | Plan 12/2026 |
