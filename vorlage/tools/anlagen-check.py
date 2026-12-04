@@ -3,7 +3,7 @@
 Start im Projektordner oder von ueberall: python3 tools/anlagen-check.py [--paket PDF] [--bild ORDNER]
 Exit 0 = nichts zu tun, 1 = Befunde, 2 = Pruefung nicht moeglich (z. B. keine Arbeitsfassung).
 
-Quelle der Anlagen ist die Teileliste TEILE in tools/build.sh: jeder Teil mit Beschriftung „Anlage N“
+Quelle der Anlagen ist die Teileliste TEILE in tools/build.py: jeder Teil mit Beschriftung „Anlage N“
 (auch „Anlage 5a“) zaehlt. Es gibt keine zweite Liste zu pflegen.
 Geprueft wird:
   1. Text: jede Nennung („Anlage 3“, „Anlagen 1–3“, „Anlagen 2 und 5a“, „Anlagen 1 bis 3“) in der Arbeitsfassung (und WEITERE_TEXTE)
@@ -23,8 +23,8 @@ import argparse, os, re, subprocess, sys
 
 # ===== KONFIGURATION (Pfade ab Projektordner) =====
 STATUS = "wiki/overview.md"                 # nennt: **Arbeitsfassung:** `wiki/datei.md`
-BUILD = "tools/build.sh"                    # enthaelt TEILE=( ... ) und ARBEIT="..."
-SEITEN = "ausgabe/seiten.md"                # schreibt build.sh bei jedem Bau
+BUILD = "tools/build.py"                    # enthaelt TEILE = [ ... ] und ARBEIT = "..."
+SEITEN = "ausgabe/seiten.md"                # schreibt build.py bei jedem Bau
 UPLOAD_SKRIPT = "tools/upload-split.sh"     # dort stehen Grenzen und Namensmuster
 PAKETE = ["ausgabe/paket.pdf", "ausgabe/probe.pdf"]   # Reihenfolge, falls seiten.md keins nennt
 WEITERE_TEXTE = []                          # weitere Texte, die Anlagen nennen, z. B. ["wiki/begleitschreiben.md"]
@@ -127,16 +127,16 @@ ARBEIT = m[1]
 text_roh = re.sub(r"<!--.*?-->", "", lies(ARBEIT), flags=re.S)
 
 build = lies(BUILD)
-blk = re.search(r"^TEILE=\((.*?)^\)", build, re.M | re.S)
+blk = re.search(r"^TEILE\s*=\s*[(\[](.*?)^[)\]]", build, re.M | re.S)
 if not blk:
-    abbruch(f"{BUILD}: Block TEILE=( ... ) nicht gefunden")
-va = re.search(r'^ARBEIT="([^"]+)"', build, re.M)
+    abbruch(f"{BUILD}: Block TEILE = [ ... ] nicht gefunden")
+va = re.search(r'^ARBEIT\s*=\s*"([^"]+)"', build, re.M)
 teile = []   # (art, quelle, beschriftung)
 for z in blk[1].splitlines():
     z = z.strip()
     if not z or z.startswith("#"):
         continue
-    z = z.strip('"').replace("${ARBEIT}", va[1] if va else "").replace("$ARBEIT", va[1] if va else "")
+    z = z.rstrip(",").strip('"').replace("${ARBEIT}", va[1] if va else "").replace("$ARBEIT", va[1] if va else "")
     art, _, rest = z.partition("|")
     quelle, _, label = rest.partition("|")
     teile.append((art, quelle, label or os.path.basename(quelle)))
@@ -224,7 +224,7 @@ if os.path.isfile(SEITEN):
 if not paket:
     paket = next((p for p in PAKETE if os.path.isfile(p)), None)
 if not paket or not os.path.isfile(paket):
-    hinweis("kein Paket gebaut (bash tools/build.sh): Seitenplan und Upload nicht geprueft")
+    hinweis("kein Paket gebaut (python3 tools/build.py): Seitenplan und Upload nicht geprueft")
     paket = None
 
 karte = []   # (art, quelle, label, von, bis)

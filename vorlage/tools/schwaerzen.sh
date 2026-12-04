@@ -19,7 +19,7 @@
 # Grenzen: Koordinaten sind Pixel der gerasterten Seite (DPI unten), von links oben; Balken ausserhalb der Seite werden
 # abgelehnt. Die Beschriftung bricht im Balken um; passt sie nicht hinein, Balken vergroessern oder Punktgroesse kleiner
 # waehlen (am Bild ansehen!). Die Beschriftung darf auch "|" enthalten (alles nach dem 4. Trenner ist Text).
-# Das Ergebnis danach als Teil in tools/build.sh eintragen:  "scan|ausgabe/geschwaerzt/datei.pdf|Anlage N"
+# Das Ergebnis danach als Teil in TEILE in tools/build.py eintragen:  "scan|ausgabe/geschwaerzt/datei.pdf|Anlage N",
 
 # ===== KONFIGURATION (Pfade ab Projektordner) =====
 AUSGABE_ORDNER="ausgabe/geschwaerzt"

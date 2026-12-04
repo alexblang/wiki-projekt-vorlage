@@ -35,7 +35,8 @@ Läuft nebenbei ein kleineres Parallelprojekt: Es wird zuerst fertig und schreib
 - [ ] Ein kleineres Parallelprojekt wird zuerst fertig und gibt seine Lehren als Skript oder Vorlage weiter. (I4)
 
 ### Ordner und Schema
-- [ ] Projektordner liegt **immer lokal** (Cloud-Option „Speicher optimieren“ aus dafür). Freien Speicher prüfen. (A8)
+- [ ] Projektordner liegt **immer lokal** (Cloud-Option „Speicher optimieren“ aus dafür). Liegt er bewusst in einem geteilten Cloud-Ordner (OneDrive, SharePoint, Dropbox): auf „Immer auf diesem Gerät behalten“ stellen. Freien Speicher prüfen. (A8)
+- [ ] Lagen schon Dateien im Ordner: `tools/bestand.py` gelaufen, Klickfrage „Bestand bleibt“ oder „einsortieren“ entschieden, Ergebnis unter „Bestand“ im Schema. Bei „bleibt“: `BESTAND` im Pflege-Check gesetzt, Inventar mit den echten Pfaden, nichts verschoben. Eigene Arbeit des Nutzers nur auf seine Klickfrage hin als Ausgangsfassung übernommen: als Markdown (Original unverändert) oder, bei PowerPoint und Word, die Datei selbst als Office-Arbeitsfassung.
 - [ ] Rohquellen liegen in Unterordnern nach Herkunft unter `rohquellen/`. Neues kommt in `rohquellen/eingang/`. Nichts lose im Hauptordner. (A5)
 - [ ] Papier: Gibt es einen Scanner-Weg (z. B. Skill `/scan`), steht er in `CLAUDE.md`. Hat der Nutzer etwas auf Papier, scannst du es damit, statt ihn abtippen oder fotografieren zu lassen.
 - [ ] `CLAUDE.md` ausgefüllt. Harte Regeln stehen drin. (A1)
@@ -70,13 +71,27 @@ Läuft nebenbei ein kleineres Parallelprojekt: Es wird zuerst fertig und schreib
 - [ ] Der Freigabe-Status steht **nur** in der Änderungsliste. (C6)
 - [ ] Änderungen laufen mit `tools/aendern.py` (Ankerprüfung). (C4)
 - [ ] `wiki/log.md`: nur anhängen. (D1)
-- [ ] Lokales Git-Repo: `git init`, `tools/projekt.gitignore` als `.gitignore`, erster Commit. Kein Remote. Rohquellen und Pakete sind ausgenommen.
+- [ ] Allein: lokales Git-Repo (`git init`, `tools/projekt.gitignore` als `.gitignore`, erster Commit). Kein Remote. Rohquellen und Pakete sind ausgenommen. Gemeinsam: kein Git im geteilten Ordner, stattdessen `tools/sicherung.py`.
 - [ ] `wiki/overview.md`: nur überschreiben. (D2)
 - [ ] ◆ Übergabe = Auftrag mit Startsatz zum Kopieren. (D3)
 - [ ] ◆ Pro Aufgabe eine neue Session. (E7)
 
+### Ergebnis und Format
+- [ ] Je Ergebnis ein Profil aus `formate/` gewählt (schreiben, dokument, praesentation, tabelle, video, frei) und gelesen. Mehrere Ergebnisse sind erlaubt.
+- [ ] Je Ergebnis: Arbeitsfassung als Markdown in `wiki/`, Eintrag in `ERGEBNISSE` (oder `ARBEIT`/`TEILE` beim Paket) in `tools/build.py`, Zeile `**Arbeitsfassung (name):**` in `overview.md`.
+- [ ] Gibt es eine offizielle Vorlage (Mastervorlage für PowerPoint, Wordvorlage): nach `formate/vorlagen/`, bei Folien mit `tools/folien.py --katalog` analysiert (Katalog gelesen, Musterbilder angesehen; die Beispielfolien sind die Referenz), Layout-Zuordnung mit `--layouts` geprüft und eine Probe angesehen.
+- [ ] `python3 tools/umgebung.py`: Was fehlt für die gewählten Ausgaben, kommt mit Installationsbefehl als Du-Punkt in `offene-punkte.md`.
+- [ ] Ohne Quellen: Zitat-Prüfung bleibt aus. Ohne Frist: Zieltermin vorschlagen, Meilensteine ohne T-Werte.
+
+### Gemeinsam (nur bei „Zusammenarbeit: gemeinsam“)
+- [ ] `wiki/team.md` mit Namen und Rollen. Jede Person mit Claude hat ihren Namen in der eigenen Umfeld-Datei (`Name: …`).
+- [ ] Ordner `beitraege/` erklärt (steht in `beitraege/LIESMICH.md`), Menschen ohne Claude wissen, wo sie lesen und wohin sie liefern.
+- [ ] Schreibsperre einmal genommen und abgegeben (`tools/sperre.py`), Sicherung einmal gelaufen (`tools/sicherung.py`).
+- [ ] Wer entscheidet, wenn Beiträge sich widersprechen, steht in `team.md`.
+- [ ] Office-Arbeitsfassungen in `team.md` unter „Office-Dateien“: wer darin arbeitet, ob gleichzeitig (Microsoft 365), wo sie liegt.
+
 ### Werkzeuge
-- [ ] `tools/build.sh` baut ein Probe-Paket mit Stempel. Endfassung nur per Schalter. Einmal testen und die Seiten ansehen. (F1)
+- [ ] `tools/build.py` baut Probe-Paket und Probe-Ergebnisse mit Stempel. Endfassung nur per Schalter. Einmal testen und jedes Ergebnis ansehen. (F1)
 - [ ] Das Build-Skript liest immer die Arbeitsdatei. (C3)
 - [ ] Seiten zum Unterschreiben oder Ausfüllen schreibt der Build in eine Tabelle. (F5)
 - [ ] `tools/pflege-check.py` läuft. (F3)
@@ -110,6 +125,7 @@ Läuft nebenbei ein kleineres Parallelprojekt: Es wird zuerst fertig und schreib
 **Das tust du:** Liegt etwas Neues in `rohquellen/eingang/` (der Pflege-Check meldet es), liest du es ein, ohne zu fragen. Nutzer: Datei hineinlegen und „weiter“ sagen. Für große Stapel gibt es [Prompt Ingest](prompts/ingest.md).
 
 - [ ] `python3 tools/pflege-check.py`: Was ist neu? Was ist doppelt?
+- [ ] `python3 tools/lesefassung.py`, dann `lesefassung/INDEX.md`: Umfang und Tokens je Datei, Probleme (verschlüsselt, Postfachdatei, Scan ohne Texterkennung) sofort dem Nutzer melden.
 - [ ] Ist es eine **neue Fassung** einer bekannten Quelle? Prüfsumme und Datum vergleichen, vor jeder Auswertung. (B6)
 - [ ] Dublette (gleiche Prüfsumme): nach `_duplikate/<alter Pfad>`.
 - [ ] Sonst sofort in den passenden Unterordner einsortieren. Prüfsumme vorher und nachher vergleichen, nie überschreiben. (A5, A6)
@@ -117,7 +133,7 @@ Läuft nebenbei ein kleineres Parallelprojekt: Es wird zuerst fertig und schreib
 - [ ] Quellenseite: Kerninhalt, Zitate mit Seite, Nutzen fürs Ziel.
 - [ ] Umfangreiches Dokument: Seitenregister anlegen. (B3)
 - [ ] Belegkatalog ergänzen. (B4)
-- [ ] Lesen: Textebene zuerst (`pdftotext`), Seitenbild nur für unklare Stellen, Unterschrift, Stempel, Handschrift. Eigene, korrigierte Scans des Nutzers nie neu abschreiben. (B5)
+- [ ] Lesen: Lesefassung zuerst, erst Kopf, dann gezielt mit `grep -n`; große nie ganz. Seitenbild nur für unklare Stellen, Texterkennung, Unterschrift, Stempel, Handschrift. Eigene, korrigierte Scans des Nutzers nie neu abschreiben. (B5)
 - [ ] Wer sagt was, wann, wo belegt? Datum, Urheber, Zusammenhang prüfen. (B8)
 - [ ] `offene-punkte.md`, `entscheidungen.md`, `quellenkonflikte.md`, `index.md` nachziehen.
 - [ ] Log-Eintrag (`ingest`), dann committen.
@@ -153,7 +169,7 @@ Prüfpunkt:
 Strukturbruch:
 - [ ] Neue Datei. Die alte sofort ins Archiv, Kopfzeile `> **ÜBERHOLT**`. (A7)
 - [ ] In `overview.md` die Zeile „Arbeitsfassung“ ändern. `CLAUDE.md` bleibt unberührt. (A2)
-- [ ] `ARBEIT` oben in `tools/build.sh` umstellen. (C3)
+- [ ] `ARBEIT` oder die `quelle` in `ERGEBNISSE` oben in `tools/build.py` umstellen. (C3)
 - [ ] `START-HIER.md` nachziehen. (A4)
 
 Zuerst der Inhalt, dann die Form. (C2)
@@ -174,18 +190,19 @@ Zuerst der Inhalt, dann die Form. (C2)
 ### 2.5 Endpaket bauen
 
 **Darum geht's:** Probe jederzeit, Endfassung nur auf deine Anweisung.
-**Das tust du:** Probe-Paket nach jeder Änderungswelle selbst bauen und ansehen. Die Endfassung nur auf Anweisung des Nutzers. Im Projektordner:
+**Das tust du:** Probe-Paket und Probe-Ergebnisse nach jeder Änderungswelle selbst bauen und ansehen. Die Endfassung nur auf Anweisung des Nutzers. Im Projektordner (Windows: `python` statt `python3`):
 
 ```bash
-bash tools/build.sh
+python3 tools/build.py
 ```
 
 Erst wenn alles geprüft ist:
 
 ```bash
-FINAL=1 bash tools/build.sh
+python3 tools/build.py --final
 ```
 
+- [ ] Andere Formate ansehen wie Seiten: Folien-PDF als Bild, Excel-Blätter auf Zahlen und Formeln (z. B. LibreOffice rechnet nach), beim Video ein Bild je Szene und die Gesamtdauer, Warnungen zum Sprechertext geklärt.
 - [ ] Build liest die Arbeitsdatei. (C3)
 - [ ] Pflege-Check ohne offene Befunde.
 - [ ] `python3 tools/zitat-check.py --paket` gelaufen, jede Meldung geklärt. (F2)
@@ -195,6 +212,7 @@ FINAL=1 bash tools/build.sh
 - [ ] Dateinamen und Metadaten sauber. (G4)
 - [ ] Kanalgrenzen eingehalten. (F7)
 - [ ] Keine Arbeitsvermerke von Claude im Dokument. (G11)
+- [ ] Verlangt das Umfeld eine Vertraulichkeitskennzeichnung (Label, Klassifizierung), setzt sie der Nutzer in Office vor dem Versand (Umfeld-Datei). Claude setzt keine.
 - [ ] Endfassung: Prüfsumme ins Log, Vergleichskopie ins Archiv (für Rezept 2.6).
 - [ ] Späte Änderung: möglichst wenige Seiten neu. Claude nennt die geänderten Seiten. (G12)
 - [ ] `START-HIER.md` nachziehen.
@@ -285,7 +303,7 @@ Diese Fragen ersetzen nicht deinen eigenen Lesedurchgang auf Papier. Der findet 
 | Projekt-Memory | nur Regeln und Vorlieben, nie der Stand | D5 |
 | Zweites Modell als Gegenleser | einmalig, für die Strategie | E4 |
 | Anlagen-Prüfung (`tools/anlagen-check.py`) | Anlagen im Paket | F4 |
-| Erzeugtes Verzeichnis (`tools/verzeichnis.py`, in `build.sh` `VERZEICHNIS=1`) | du oder Fachpersonen müssen sich im Paket zurechtfinden | F6 |
+| Erzeugtes Verzeichnis (`tools/verzeichnis.py`, in `build.py` `VERZEICHNIS = True`) | du oder Fachpersonen müssen sich im Paket zurechtfinden | F6 |
 | Schwärzen (`tools/schwaerzen.sh`) | Anlagen enthalten Daten Dritter | F8, Werkzeugtabelle |
 | Upload-Teilung (`tools/upload-split.sh`) | der Versandweg begrenzt die Größe | Werkzeugtabelle |
 | Gesammelte Klick-Fragen zu fester Zeit | viele Einzelfragen über den Tag | G6 |
@@ -308,7 +326,17 @@ Beschreibungen der Skripte: [tools/README.md](tools/README.md).
 | Alte Fassung einer Quelle benutzt | Prüfsumme und Datum vor jeder Auswertung | B6 |
 | Zitat stimmt, Datum, Urheber oder Zusammenhang nicht | Register: wer, was, wann, wo belegt | B8 |
 | Viele Fassungen in den ersten Tagen wegen Form | Erst Inhalt, dann Form | C2 |
-| Zwei Sessions schreiben denselben Text | Vor dem Schreiben neu lesen; Parallele nur lesend | C5 |
+| Zwei Sessions schreiben denselben Text | Vor dem Schreiben neu lesen; Parallele nur lesend; gemeinsam: Schreibsperre, alle anderen liefern nach `beitraege/` | C5 |
+| Sync-Dienst legt Konfliktkopien an („Datei-PCNAME.md“, „conflicted copy“) | Pflege-Check meldet sie; beide Fassungen vergleichen, Nutzer entscheidet | Plan 12/2026 |
+| Git-Repo im geteilten Cloud-Ordner wird beschädigt | Gemeinsam kein Git im Ordner, Sicherung lokal außerhalb | Plan 12/2026 |
+| Aufsetzen sortiert Dateien weg, die andere noch suchen | Bestandsaufnahme, Klickfrage „Bestand bleibt“ | Plan 12/2026 |
+| Viele Office-Dateien, Mails und ZIPs in den Rohquellen fressen Tokens | Maschinelle Lesefassungen mit Index; Kopf zuerst, dann gezielt suchen | Plan 12/2026 |
+| Lange Mail-Verläufe stehen in jeder Antwort neu | Verlauf in der Lesefassung markiert; nur bei Bedarf weiterlesen | Plan 12/2026 |
+| Firmenvorlage hat Dutzende Beispielfolien, gebaut wird trotzdem nur aus Layouts | Katalog und Bilder der Beispielfolien; Folien als Kopie des passenden Musters | Plan 12/2026 |
+| Beispielfolien löschen beschädigt Abschnitte, PowerPoint repariert beim Öffnen | Entfernen räumt Abschnitte und Vorführungen mit auf | Plan 12/2026 |
+| Nutzer feilt in PowerPoint, der nächste Build überschreibt es | Gebaute Dateien mit Prüfsumme; von Hand geänderte bleiben stehen; Übernahme als Office-Arbeitsfassung, Markdown eingefroren | Plan 12/2026 |
+| Claude ändert eine Datei, die gerade jemand in Microsoft 365 bearbeitet | `office.py` schreibt nicht in offene oder seit dem Lesen geänderte Dateien; bei gemeinsam bearbeiteten vorher fragen, sonst Kopie und in Word kombinieren | Plan 12/2026 |
+| Claudes Änderungen in Word sind nicht von eigenen zu unterscheiden | Nachverfolgte Änderungen mit Autor „Claude“, der Nutzer nimmt an oder lehnt ab | Plan 12/2026 |
 | Wochentage in Prompts veralten | „T-3“ oder „sobald X vorliegt“ | D4 |
 | Falsches Modell läuft | Zu Beginn prüfen | E6 |
 | Sekundärquelle falsch | Nur Primärtext zählt | E9 |

@@ -19,8 +19,9 @@ Ich gebe frei: Du darfst neue Dateien aus rohquellen/eingang/ in Unterordner von
 (Prüfsumme vorher und nachher, nie überschreiben) und Dubletten nach _duplikate/ verschieben. Löschen bleibt verboten.
 Für jede neue Datei: Ingest nach CLAUDE.md. Prüfe zuerst, ob es eine neue Fassung einer bekannten Quelle ist.
 Prüfe bei jeder wichtigen Aussage auch: wer, wann, in welchem Zusammenhang.
-Lies Textebenen (pdftotext, seitenweise), nicht ganze PDFs als Bild. Seitenbild nur, wo die Textebene fehlt oder unklar ist,
-und bei Unterschrift, Stempel, Handschrift. Meine eigenen korrigierten Scans nie neu abschreiben.
+Starte python3 tools/lesefassung.py und lies lesefassung/INDEX.md. Lies jede Quelle über ihre Lesefassung: erst Kopf,
+dann gezielt (grep -n), große nie ganz. Seitenbild nur, wo die Textebene fehlt oder unklar ist, bei Texterkennung,
+Unterschrift, Stempel, Handschrift. Probleme aus dem Index meldest du mir zuerst. Meine eigenen korrigierten Scans nie neu abschreiben.
 Fehlt dir ein Zugriff, sag es sofort mit allen Links.
 Günstige Subagenten dürfen suchen und inventarisieren; du prüfst Stichproben an der Quelle.
 </auftrag>
