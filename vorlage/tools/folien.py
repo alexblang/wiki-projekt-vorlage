@@ -283,6 +283,7 @@ def stempel(folie, prs, text):
     from pptx.dml.color import RGBColor
     from pptx.util import Pt
     box = folie.shapes.add_textbox(0, 0, prs.slide_width, Pt(22))
+    box.name = "Stempel"
     p = box.text_frame.paragraphs[0]
     p.alignment = 2  # zentriert
     r = p.add_run()
@@ -296,6 +297,69 @@ def leer():
     prs = Presentation()
     prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
     return prs
+
+def fuege_folie(prs, f, wahl, nach_name, basis, stempel_text=""):
+    """Eine Folie (Eintrag aus lies_folien) ans Ende von prs setzen, im Layout der Vorlage. Gibt die Folie zurueck."""
+    from pptx.enum.shapes import PP_PLACEHOLDER as P
+    spalten = f.get("spalten", [])
+    bilder = [x for s in spalten for x in s if x[0] == "bild"]
+    art = f["art"]
+    gruppen = [s for s in spalten if s]
+    if art == "inhalt" and len(gruppen) == 1 and bilder and len(bilder) < len(gruppen[0]):
+        gruppen = [[x for x in gruppen[0] if x[0] != "bild"], bilder]   # Text links, Bild rechts
+    if art == "inhalt" and len(gruppen) >= 2:
+        art = "zwei"
+    elif art == "inhalt" and gruppen and all(x[0] in ("bild", "tabelle") for x in gruppen[0]):
+        art = "bild" if LAYOUTS["bild"] else "nur_titel"     # Titel oben, Bild oder Tabelle darunter
+    layout = wahl[art]
+    if f.get("layout"):
+        layout = nach_name.get(f["layout"].strip().lower())
+        if not layout:
+            sys.exit(f"ABBRUCH: Folie „{f['titel']}“: Layout „{f['layout']}“ gibt es nicht (--layouts)")
+    folie = prs.slides.add_slide(layout)
+    phs = sorted(folie.placeholders, key=lambda p: p.placeholder_format.idx)
+    titel_ph = next((p for p in phs if p.placeholder_format.type in (P.TITLE, P.CENTER_TITLE, P.VERTICAL_TITLE)), None)
+    if titel_ph is not None:
+        titel_ph.text_frame.text = f["titel"]
+    else:
+        WARNUNGEN.append(f"„{f['titel']}“: Layout „{layout.name}“ hat keinen Titelplatz, Titel fehlt auf der Folie")
+    if len(f["titel"]) > GRENZEN["zeichen_titel"]:
+        WARNUNGEN.append(f"„{f['titel']}“: Titel mit {len(f['titel'])} Zeichen, eher kürzen")
+    frei = [p for p in phs if p is not titel_ph and p.placeholder_format.type in
+            (P.BODY, P.OBJECT, P.SUBTITLE, P.PICTURE, P.TABLE, P.VERTICAL_BODY, P.VERTICAL_OBJECT)]
+    frei.sort(key=lambda p: (p.placeholder_format.type == P.PICTURE, p.left, p.top))
+    if f["art"] == "titel":
+        if frei:
+            fuelle_text(frei[0].text_frame, [(0, "absatz", x) for x in f["text"]], f["titel"])
+            frei = frei[1:]
+    else:
+        if art != "zwei":
+            gruppen = [[x for g in gruppen for x in g]]
+        for gruppe in gruppen:
+            for stueck in gruppe:
+                if stueck[0] == "bild":
+                    ziel_ph = next((p for p in frei if p.placeholder_format.type == P.PICTURE), None) or (frei[0] if frei else None)
+                    if ziel_ph is not None:
+                        frei.remove(ziel_ph)
+                    setze_bild(folie, ziel_ph, stueck[2], basis, f["titel"])
+                elif stueck[0] == "tabelle":
+                    setze_tabelle(folie, frei.pop(0) if frei else None, stueck[1])
+                else:
+                    ziel_ph = next((p for p in frei if p.placeholder_format.type != P.PICTURE), None)
+                    if ziel_ph is None:
+                        WARNUNGEN.append(f"„{f['titel']}“: kein Textplatz im Layout „{layout.name}“, Text fehlt")
+                        continue
+                    frei.remove(ziel_ph)
+                    fuelle_text(ziel_ph.text_frame, stueck[1], f["titel"])
+    for rest in frei:                       # leere Platzhalter nicht stehen lassen
+        rest._element.getparent().remove(rest._element)
+    if FUSSZEILE:
+        fusszeilen(folie, layout)
+    if f.get("notizen"):
+        folie.notes_slide.notes_text_frame.text = re.sub(r"<!--.*?-->", "", f["notizen"], flags=re.S).strip()
+    if stempel_text:
+        stempel(folie, prs, stempel_text)
+    return folie
 
 def baue(quelle, ziel, vorlage, stempel_text):
     importiere()
@@ -318,64 +382,7 @@ def baue(quelle, ziel, vorlage, stempel_text):
         FLAECHE = inhaltsflaeche(prs, wahl["inhalt"])
         nach_name = {l.name.strip().lower(): l for m in prs.slide_masters for l in m.slide_layouts}
         for f in folien:
-            spalten = f.get("spalten", [])
-            bilder = [x for s in spalten for x in s if x[0] == "bild"]
-            art = f["art"]
-            gruppen = [s for s in spalten if s]
-            if art == "inhalt" and len(gruppen) == 1 and bilder and len(bilder) < len(gruppen[0]):
-                gruppen = [[x for x in gruppen[0] if x[0] != "bild"], bilder]   # Text links, Bild rechts
-            if art == "inhalt" and len(gruppen) >= 2:
-                art = "zwei"
-            elif art == "inhalt" and gruppen and all(x[0] in ("bild", "tabelle") for x in gruppen[0]):
-                art = "bild" if LAYOUTS["bild"] else "nur_titel"     # Titel oben, Bild oder Tabelle darunter
-            layout = wahl[art]
-            if f.get("layout"):
-                layout = nach_name.get(f["layout"].strip().lower())
-                if not layout:
-                    sys.exit(f"ABBRUCH: Folie „{f['titel']}“: Layout „{f['layout']}“ gibt es nicht (--layouts)")
-            folie = prs.slides.add_slide(layout)
-            phs = sorted(folie.placeholders, key=lambda p: p.placeholder_format.idx)
-            titel_ph = next((p for p in phs if p.placeholder_format.type in (P.TITLE, P.CENTER_TITLE, P.VERTICAL_TITLE)), None)
-            if titel_ph is not None:
-                titel_ph.text_frame.text = f["titel"]
-            else:
-                WARNUNGEN.append(f"„{f['titel']}“: Layout „{layout.name}“ hat keinen Titelplatz, Titel fehlt auf der Folie")
-            if len(f["titel"]) > GRENZEN["zeichen_titel"]:
-                WARNUNGEN.append(f"„{f['titel']}“: Titel mit {len(f['titel'])} Zeichen, eher kürzen")
-            frei = [p for p in phs if p is not titel_ph and p.placeholder_format.type in
-                    (P.BODY, P.OBJECT, P.SUBTITLE, P.PICTURE, P.TABLE, P.VERTICAL_BODY, P.VERTICAL_OBJECT)]
-            frei.sort(key=lambda p: (p.placeholder_format.type == P.PICTURE, p.left, p.top))
-            if f["art"] == "titel":
-                if frei:
-                    fuelle_text(frei[0].text_frame, [(0, "absatz", x) for x in f["text"]], f["titel"])
-                    frei = frei[1:]
-            else:
-                if art != "zwei":
-                    gruppen = [[x for g in gruppen for x in g]]
-                for gruppe in gruppen:
-                    for stueck in gruppe:
-                        if stueck[0] == "bild":
-                            ziel_ph = next((p for p in frei if p.placeholder_format.type == P.PICTURE), None) or (frei[0] if frei else None)
-                            if ziel_ph is not None:
-                                frei.remove(ziel_ph)
-                            setze_bild(folie, ziel_ph, stueck[2], basis, f["titel"])
-                        elif stueck[0] == "tabelle":
-                            setze_tabelle(folie, frei.pop(0) if frei else None, stueck[1])
-                        else:
-                            ziel_ph = next((p for p in frei if p.placeholder_format.type != P.PICTURE), None)
-                            if ziel_ph is None:
-                                WARNUNGEN.append(f"„{f['titel']}“: kein Textplatz im Layout „{layout.name}“, Text fehlt")
-                                continue
-                            frei.remove(ziel_ph)
-                            fuelle_text(ziel_ph.text_frame, stueck[1], f["titel"])
-            for rest in frei:                       # leere Platzhalter nicht stehen lassen
-                rest._element.getparent().remove(rest._element)
-            if FUSSZEILE:
-                fusszeilen(folie, layout)
-            if f.get("notizen"):
-                folie.notes_slide.notes_text_frame.text = re.sub(r"<!--.*?-->", "", f["notizen"], flags=re.S).strip()
-            if stempel_text:
-                stempel(folie, prs, stempel_text)
+            fuege_folie(prs, f, wahl, nach_name, basis, stempel_text)
         if os.path.exists(ziel):
             os.remove(ziel)
         prs.save(ziel)

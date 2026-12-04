@@ -25,4 +25,4 @@ Gerüst (Abschnitte weglassen, die nichts tragen):
 Entscheider mit fünf Minuten Zeit, skeptische Fachperson, wer die Umsetzung tragen muss, Controlling (Zahlen, Annahmen).
 
 ## Grenzen
-PDF wie beim Schreiben. Word über pandoc: Tabellen und Überschriften kommen sauber an, Feinsatz (Seitenumbrüche, Kopfzeilen) macht die Gestaltungsvorlage.
+PDF wie beim Schreiben. Word über pandoc: Tabellen und Überschriften kommen sauber an, Feinsatz (Seitenumbrüche, Kopfzeilen) macht die Gestaltungsvorlage. Wer im Word-Dokument weiterarbeiten will: `tools/office.py uebernehmen strategie`; ab dann ist `dokumente/strategie.docx` die Arbeitsfassung, Claude ändert nur noch als nachverfolgte Änderung, und das PDF entsteht aus dem Word-Dokument.

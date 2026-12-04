@@ -9,6 +9,13 @@
 
 Rollen: **schreibt** (eigene Claude-Session, nimmt die Sperre), **liefert zu** (Unterlagen und Rückmeldungen, mit oder ohne Claude), **liest** (Probe-Ergebnisse in `ausgabe/`, Rückmeldung als Beitrag).
 
+## Office-Dateien (`dokumente/`)
+| Datei | Wer arbeitet darin | gemeinsam bearbeitet (Microsoft 365, gleichzeitig)? | Ort (OneDrive, SharePoint, Teams) |
+|---|---|---|---|
+| | | ja / nein | |
+
+Ist eine Datei „gemeinsam bearbeitet“, fragt Claude vor der ersten Änderung einer Session, ob gerade jemand darin ist, und schreibt sonst in eine Kopie unter `beitraege/claude/`.
+
 ## Absprachen
-- Schreibsperre: `python3 tools/sperre.py status`. Vorgabe 3 Stunden, abgelaufene darf übernommen werden.
+- Schreibsperre: `python3 tools/sperre.py status`. Vorgabe 3 Stunden, abgelaufene darf übernommen werden. Sie gilt für das Wiki und für Claudes Änderungen an Office-Dateien, nicht für Menschen, die direkt in Office arbeiten.
 - Wer entscheidet inhaltlich, wenn Beiträge sich widersprechen:

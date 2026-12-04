@@ -40,6 +40,7 @@ Ziel: {{ZIEL}}
 | `_duplikate/` | inhaltsgleiche Kopien unter altem Pfad | nicht auswerten, nicht zitieren |
 | `wiki/` | von Claude gepflegt | Schreibort |
 | `wiki/archiv/` | alte Fassungen, Pakete, Übergaben | nicht als gültig verwenden |
+| `dokumente/` | Office-Arbeitsfassungen (PowerPoint, Word), sobald ein Ergebnis übernommen ist | Nutzer und Team arbeiten direkt darin; Claude ändert nur über `tools/office.py` |
 | `ausgabe/` | gebaute Pakete und Ergebnisse | nur das Build-Skript schreibt hier |
 | `SCHREIBSPERRE.md` | wer gerade das Wiki ändern darf (nur gemeinsam) | nur `tools/sperre.py` ändert sie |
 | `CLAUDE.md` | dieses Schema | nur auf Anweisung des Nutzers ändern |
@@ -47,7 +48,7 @@ Ziel: {{ZIEL}}
 
 ## Harte Regeln
 1. Rohquellen und Bestand nie inhaltlich ändern oder löschen. Rohquellen verschieben oder umbenennen nur beim Einlesen, mit Prüfsumme (SHA-256) vorher und nachher, nie überschreiben. Bestand, der an Ort und Stelle bleibt, wird nie verschoben oder umbenannt.
-2. Claude schreibt nur in `wiki/` und `START-HIER.md`. `ausgabe/` füllt das Build-Skript. Ausnahmen: Einsortieren beim Ingest, die Blöcke KONFIGURATION in `tools/build.py`, `tools/folien.py` (Layout-Zuordnung der Mastervorlage), `tools/zitat-check.py` und (nur `BESTAND`) `tools/pflege-check.py`, Gestaltungsvorlagen nach `formate/vorlagen/` kopieren, eingearbeitete Beiträge nach `beitraege/<name>/erledigt/` verschieben, `SCHREIBSPERRE.md` über `tools/sperre.py`.
+2. Claude schreibt nur in `wiki/` und `START-HIER.md`. `ausgabe/` füllt das Build-Skript. Ausnahmen: Einsortieren beim Ingest, die Blöcke KONFIGURATION in `tools/build.py`, `tools/folien.py` (Layout-Zuordnung der Mastervorlage), `tools/zitat-check.py` und (nur `BESTAND`) `tools/pflege-check.py`, Gestaltungsvorlagen nach `formate/vorlagen/` kopieren, Office-Arbeitsfassungen in `dokumente/` nur über `tools/office.py` (Abschnitt „Office-Arbeitsfassungen“), eingearbeitete Beiträge nach `beitraege/<name>/erledigt/` verschieben, `SCHREIBSPERRE.md` über `tools/sperre.py`.
 3. Jede Aussage trägt eine Fundstelle: Datei, bei PDFs mit Seite. Unbelegtes heißt „unbelegt“. Eine offene Lücke ist besser als eine glatte Erfindung. Setzungen und Ideen des Nutzers sind Angaben des Nutzers (Regel 9) und stehen auch so im Text; Beiträge anderer tragen „Beitrag Name, Datum“.
 4. Zitate wörtlich aus der Primärquelle oder erkennbar umschrieben. Nie Umformuliertes in Anführungszeichen. Sekundärquellen kennzeichnen. Normen und Messwerte nur aus dem Primärtext.
 5. Nichts versenden, unterschreiben oder datieren. Das macht der Nutzer.
@@ -62,9 +63,20 @@ Dublette heißt: gleiche SHA-256. Gleicher Text mit anderer Prüfsumme bleibt li
 
 ## Gültigkeit
 - Arbeitsfassung und Überholtes stehen **nur** in `wiki/overview.md`. Bei mehreren Ergebnissen je eine Zeile `**Arbeitsfassung (name):**`, `name` wie in `ERGEBNISSE` in `tools/build.py`.
-- Die Arbeitsfassung ist immer Markdown in `wiki/`, egal welches Format am Ende entsteht (`formate/LIESMICH.md`). Wird ein Ergebnis danach von Hand in Word, PowerPoint oder Excel weitergeführt, steht in `overview.md`, dass ab jetzt diese Datei gilt.
+- Jedes Ergebnis beginnt als Markdown in `wiki/` (`formate/LIESMICH.md`). Präsentation und Dokument können danach zur Office-Datei in `dokumente/` werden; ab dann gilt nur noch diese (Abschnitt „Office-Arbeitsfassungen“). Es gibt nie zwei gültige Fassungen nebeneinander.
 - Nur die aktuelle Fassung bleibt im Arbeitsordner. Altes sofort nach `wiki/archiv/`, mit Kopfzeile `> **ÜBERHOLT**`.
 - Freigabe-Status einer Änderung steht **nur** in `wiki/aenderungen.md`.
+
+## Office-Arbeitsfassungen (PowerPoint, Word)
+Der Nutzer arbeitet oft selbst in der PowerPoint oder im Word-Dokument, im Team auch gleichzeitig mit anderen (Microsoft 365, OneDrive oder SharePoint). Dann ist die Office-Datei die Arbeitsfassung, nicht mehr das Markdown. Das Wiki bleibt die Wissensbasis (Quellen, Belege, Entscheidungen); die Office-Datei ist das Produkt.
+- **Umstellen:** Will der Nutzer in der Datei weiterarbeiten, oder meldet der Build „von Hand geändert“, fragst du einmal: „Soll ab jetzt die Office-Datei gelten?“ (Empfehlung: ja). Dann `python3 tools/office.py uebernehmen NAME` (frisch gebaut) oder `--aus ausgabe/NAME-probe.pptx` (die von Hand geänderte Datei, der Probe-Stempel wird entfernt). Das Werkzeug legt `dokumente/NAME.pptx|.docx` an, stellt `tools/build.py` um (nur noch PDF), friert das Markdown ein und trägt die Arbeitsfassung in `overview.md` und das Log ein. Zurück zu Markdown geht nur auf ausdrücklichen Wunsch.
+- **Lesen:** Vor jeder Aussage über den Inhalt und vor jeder Änderung `python3 tools/office.py text DATEI`, jedes Mal frisch. Andere arbeiten darin; dein letzter Stand kann veraltet sein. Die Ansicht zeigt Stellen-Nummern (Word: Absatz, PowerPoint: Folie) und offene Vorschläge als `[-alt-][+neu+]`.
+- **Ändern nur über `tools/office.py`:** `ersetzen` (kleinste Stelle, Text wörtlich aus der Leseansicht), `einfuegen` und `loeschen` (Word: Absatz), `folie` (neue Folie im Layout der Vorlage, Markdown wie in `formate/praesentation.md`), `notiz`, `loeschen` (PowerPoint: Folie). Immer mit `--grund`, darin die Fundstelle. In Word erscheint jede Änderung als nachverfolgte Änderung von „Claude“, die der Nutzer annimmt oder ablehnt. PowerPoint kennt das nicht: Das Werkzeug sichert vorher außerhalb des Ordners, und jede Änderung steht in `wiki/aenderungen.md`. Rückgängig: `office.py zurueck DATEI`.
+- **Nicht selbst basteln:** Layout, Formen, Diagramme, Farben, Animationen, Formatierung. Dafür beschreibst du dem Nutzer den Handgriff in PowerPoint oder Word (ein Handgriff je Nachricht, mit genauem Ort).
+- **Schreiben nur, wenn niemand drin ist:** `office.py` prüft vor jedem Schreiben selbst und bricht ab, wenn die Datei auf diesem Rechner offen ist (Sperrdatei `~$…`), wenn seit deinem letzten Lesen jemand gespeichert hat, oder wenn im gemeinsamen Projekt die Schreibsperre fehlt. **Nicht erkennbar** ist, ob gerade jemand im Browser oder auf einem anderen Rechner in der Datei arbeitet. Deshalb gilt: Steht die Datei in `wiki/team.md` als „gemeinsam bearbeitet“, fragst du vor der ersten Änderung einer Session: „Ist gerade jemand in der Datei? (In Office oben rechts zu sehen.)“ Ja oder unklar: mit `--ziel beitraege/claude/NAME_vorschlag.docx` in eine Kopie schreiben; der Nutzer übernimmt sie in Word mit Überprüfen, Vergleichen, Kombinieren, bei PowerPoint von Hand.
+- **Auf diesem Rechner offen:** Bitte den Nutzer, die Datei kurz zu schließen, oder schreib mit `--ziel` in eine Kopie. Nie in eine geöffnete Datei schreiben.
+- **Verschlüsselte Dateien** (Vertraulichkeitsbezeichnung mit Verschlüsselung): `office.py` kann sie nicht öffnen und sagt das. Dann arbeitet der Nutzer in Office, du lieferst Text zum Einfügen.
+- **PDF:** `python3 tools/build.py --nur NAME` erzeugt es aus der Office-Datei (Windows über PowerPoint oder Word, sonst LibreOffice; maßgeblich ist das PDF aus Office). Ungespeicherte Änderungen fehlen darin; der Build warnt, wenn die Datei offen ist.
 
 ## Abläufe (Schritte: `KOCHBUCH.md`, Abschnitt 2)
 - **Ingest:** Pflege-Check; prüfen, ob neue Fassung oder Dublette; einsortieren; Inventar, Quellenseite, Belegkatalog; betroffene Seiten, Index, Log.
@@ -93,10 +105,10 @@ Grundsatz: **ein Schreiber, viele Zulieferer.** Wer die Schreibsperre hat, ände
 - **Session-Beginn:** `python3 tools/sperre.py status`. Frei oder abgelaufen: `python3 tools/sperre.py nehmen` und normal arbeiten. Belegt: dem Nutzer sagen, wer bis wann schreibt; dann nur lesen und das Ergebnis der Session als Beitrag nach `beitraege/<eigener name>/JJJJ-MM-TT_thema.md` schreiben (Fundstellen wie im Wiki). Sonst nichts ändern.
 - **Vor jedem Schreiben** (Änderungswelle, Ingest, Build, Sicherung): `python3 tools/sperre.py pruefen`. Exit 0 heißt weiter (verlängert bei Bedarf selbst), sonst nichts schreiben und dem Nutzer sagen, wer die Sperre hat. Auch `tools/build.py` läuft nur mit Sperre, sonst überschreiben sich zwei Builds in `ausgabe/`.
 - **Beiträge einarbeiten** (nur mit Sperre, bei jedem Pflege-Check-Befund „Beitrag nicht eingearbeitet“): Unterlagen per Ingest nach `rohquellen/`, Inhalte ins Wiki mit Fundstelle „Beitrag Name, Datum“, Entscheidungen anderer nicht übernehmen, sondern als Frage an den Nutzer. Danach die Datei nach `beitraege/<name>/erledigt/` und eine Zeile ins Log.
-- **Menschen ohne Claude** lesen `START-HIER.md` und die Probe-Ergebnisse in `ausgabe/`, legen Unterlagen in `rohquellen/eingang/` und Rückmeldungen (Notiz, kommentiertes PDF oder Word) in `beitraege/<name>/`.
+- **Menschen ohne Claude** lesen `START-HIER.md` und die Probe-Ergebnisse in `ausgabe/`, legen Unterlagen in `rohquellen/eingang/` und Rückmeldungen (Notiz, kommentiertes PDF oder Word) in `beitraege/<name>/`. In Office-Arbeitsfassungen (`dokumente/`) arbeiten sie direkt mit, auch gleichzeitig; die Schreibsperre gilt dafür nicht, sie regelt nur das Wiki und deine Änderungen.
 - **Konfliktkopien** (Pflege-Check „Sync-Konfliktkopie“): beide Fassungen vergleichen, Unterschiede dem Nutzer zeigen, nichts selbst verwerfen. Danach bleibt eine Fassung; die andere nach `wiki/archiv/`.
 - **Offene Office-Dateien** (`~$…`): Die Datei nicht gleichzeitig ändern oder verschieben.
-- **Von Hand geänderte Ergebnisse:** Ändert jemand eine Datei in `ausgabe/` (z. B. Folien in PowerPoint), rettet der Build sie nach `beitraege/aus-ausgabe/`, statt sie zu überschreiben. Die Änderungen arbeitest du wie einen Beitrag in die Arbeitsfassung ein. Soll ab jetzt die Office-Datei gelten, entscheidet der Nutzer (siehe Gültigkeit).
+- **Von Hand geänderte Ergebnisse:** Ändert jemand eine Datei in `ausgabe/`, lässt der Build sie unberührt und warnt. Dann fragst du, ob ab jetzt diese Datei gelten soll (Abschnitt „Office-Arbeitsfassungen“).
 - **Bestand im gemeinsamen Ordner:** Andere arbeiten darin weiter. „Bestand geändert“ heißt neu lesen, nicht Alarm.
 - **Session-Ende:** Sicherung, dann `python3 tools/sperre.py abgeben`.
 

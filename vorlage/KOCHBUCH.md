@@ -36,7 +36,7 @@ Läuft nebenbei ein kleineres Parallelprojekt: Es wird zuerst fertig und schreib
 
 ### Ordner und Schema
 - [ ] Projektordner liegt **immer lokal** (Cloud-Option „Speicher optimieren“ aus dafür). Liegt er bewusst in einem geteilten Cloud-Ordner (OneDrive, SharePoint, Dropbox): auf „Immer auf diesem Gerät behalten“ stellen. Freien Speicher prüfen. (A8)
-- [ ] Lagen schon Dateien im Ordner: `tools/bestand.py` gelaufen, Klickfrage „Bestand bleibt“ oder „einsortieren“ entschieden, Ergebnis unter „Bestand“ im Schema. Bei „bleibt“: `BESTAND` im Pflege-Check gesetzt, Inventar mit den echten Pfaden, nichts verschoben. Eigene Arbeit des Nutzers nur auf seine Klickfrage hin als Ausgangsfassung übernommen, Original unverändert.
+- [ ] Lagen schon Dateien im Ordner: `tools/bestand.py` gelaufen, Klickfrage „Bestand bleibt“ oder „einsortieren“ entschieden, Ergebnis unter „Bestand“ im Schema. Bei „bleibt“: `BESTAND` im Pflege-Check gesetzt, Inventar mit den echten Pfaden, nichts verschoben. Eigene Arbeit des Nutzers nur auf seine Klickfrage hin als Ausgangsfassung übernommen: als Markdown (Original unverändert) oder, bei PowerPoint und Word, die Datei selbst als Office-Arbeitsfassung.
 - [ ] Rohquellen liegen in Unterordnern nach Herkunft unter `rohquellen/`. Neues kommt in `rohquellen/eingang/`. Nichts lose im Hauptordner. (A5)
 - [ ] Papier: Gibt es einen Scanner-Weg (z. B. Skill `/scan`), steht er in `CLAUDE.md`. Hat der Nutzer etwas auf Papier, scannst du es damit, statt ihn abtippen oder fotografieren zu lassen.
 - [ ] `CLAUDE.md` ausgefüllt. Harte Regeln stehen drin. (A1)
@@ -88,6 +88,7 @@ Läuft nebenbei ein kleineres Parallelprojekt: Es wird zuerst fertig und schreib
 - [ ] Ordner `beitraege/` erklärt (steht in `beitraege/LIESMICH.md`), Menschen ohne Claude wissen, wo sie lesen und wohin sie liefern.
 - [ ] Schreibsperre einmal genommen und abgegeben (`tools/sperre.py`), Sicherung einmal gelaufen (`tools/sicherung.py`).
 - [ ] Wer entscheidet, wenn Beiträge sich widersprechen, steht in `team.md`.
+- [ ] Office-Arbeitsfassungen in `team.md` unter „Office-Dateien“: wer darin arbeitet, ob gleichzeitig (Microsoft 365), wo sie liegt.
 
 ### Werkzeuge
 - [ ] `tools/build.py` baut Probe-Paket und Probe-Ergebnisse mit Stempel. Endfassung nur per Schalter. Einmal testen und jedes Ergebnis ansehen. (F1)
@@ -328,6 +329,9 @@ Beschreibungen der Skripte: [tools/README.md](tools/README.md).
 | Sync-Dienst legt Konfliktkopien an („Datei-PCNAME.md“, „conflicted copy“) | Pflege-Check meldet sie; beide Fassungen vergleichen, Nutzer entscheidet | Plan 12/2026 |
 | Git-Repo im geteilten Cloud-Ordner wird beschädigt | Gemeinsam kein Git im Ordner, Sicherung lokal außerhalb | Plan 12/2026 |
 | Aufsetzen sortiert Dateien weg, die andere noch suchen | Bestandsaufnahme, Klickfrage „Bestand bleibt“ | Plan 12/2026 |
+| Nutzer feilt in PowerPoint, der nächste Build überschreibt es | Gebaute Dateien mit Prüfsumme; von Hand geänderte bleiben stehen; Übernahme als Office-Arbeitsfassung, Markdown eingefroren | Plan 12/2026 |
+| Claude ändert eine Datei, die gerade jemand in Microsoft 365 bearbeitet | `office.py` schreibt nicht in offene oder seit dem Lesen geänderte Dateien; bei gemeinsam bearbeiteten vorher fragen, sonst Kopie und in Word kombinieren | Plan 12/2026 |
+| Claudes Änderungen in Word sind nicht von eigenen zu unterscheiden | Nachverfolgte Änderungen mit Autor „Claude“, der Nutzer nimmt an oder lehnt ab | Plan 12/2026 |
 | Wochentage in Prompts veralten | „T-3“ oder „sobald X vorliegt“ | D4 |
 | Falsches Modell läuft | Zu Beginn prüfen | E6 |
 | Sekundärquelle falsch | Nur Primärtext zählt | E9 |

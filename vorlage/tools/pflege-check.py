@@ -170,7 +170,7 @@ for p in ["CLAUDE.md", WEGWEISER, STATUS]:
     if offen:
         fund["Platzhalter noch nicht ausgefuellt"].append(f"{p}: {', '.join(offen)}")
 status = re.sub(r"<!--.*?-->", "", lies(STATUS), flags=re.S)
-fassungen = dict(re.findall(r"\*\*Arbeitsfassung(?: \(([^)]+)\))?:\*\* `([^`]+\.md)`", status))
+fassungen = dict(re.findall(r"\*\*Arbeitsfassung(?: \(([^)]+)\))?:\*\* `([^`]+\.(?:md|pptx|docx))`", status))
 arbeit = fassungen.pop("", None)   # Arbeitsfassung des PDF-Pakets; ohne Eintrag gibt es noch keinen Entwurf
 for f in [arbeit, *fassungen.values()]:
     if f and not os.path.exists(f):
@@ -215,7 +215,10 @@ for name, e in ergebnisse.items():
         fund["Build nutzt fehlende Datei"].append(f"{name}: {e['quelle']}")
     for ziel in [os.path.join("ausgabe", x) for x in (os.listdir("ausgabe") if os.path.isdir("ausgabe") else [])
                  if re.match(rf"{re.escape(name)}(-sprechertext)?(-probe)?\.\w+$", x)]:
-        if os.path.exists(e["quelle"]) and os.path.getmtime(e["quelle"]) > os.path.getmtime(ziel):
+        endung = ziel.rsplit(".", 1)[1]
+        if endung not in [{"sprechertext": "txt"}.get(a, a) for a in e.get("ausgaben", ["pdf"])]:
+            fund["Altes Ergebnis, das der Build nicht mehr erzeugt (Nutzer fragen: loeschen oder behalten)"].append(ziel)
+        elif os.path.exists(e["quelle"]) and os.path.getmtime(e["quelle"]) > os.path.getmtime(ziel):
             fund["Ergebnis aelter als seine Arbeitsfassung (neu bauen)"].append(f"{ziel} (Quelle {e['quelle']})")
 quellen = []
 if arbeit:

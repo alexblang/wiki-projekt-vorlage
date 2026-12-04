@@ -30,6 +30,11 @@ PROGRAMME = {
     "PowerPoint (nur Windows)": (lambda: SYSTEM == "windows" and (os.path.exists(r"C:\Program Files\Microsoft Office\root\Office16\POWERPNT.EXE")
                                  or os.path.exists(r"C:\Program Files (x86)\Microsoft Office\root\Office16\POWERPNT.EXE")),
                                  "nicht noetig", "Microsoft Office", "nicht noetig", "Folien-PDF im Design der Mastervorlage"),
+    "Word (nur Windows)": (lambda: SYSTEM == "windows" and (os.path.exists(r"C:\Program Files\Microsoft Office\root\Office16\WINWORD.EXE")
+                           or os.path.exists(r"C:\Program Files (x86)\Microsoft Office\root\Office16\WINWORD.EXE")),
+                           "nicht noetig", "Microsoft Office", "nicht noetig", "PDF aus einem Word-Dokument in dokumente/"),
+    "python-docx (Python)": (lambda: importlib.util.find_spec("docx"), "pip3 install python-docx", "py -m pip install python-docx",
+                             "pip3 install python-docx", "Word-Arbeitsfassung lesen und mit nachverfolgten Aenderungen bearbeiten"),
     "python-pptx (Python)": (lambda: importlib.util.find_spec("pptx"), "pip3 install python-pptx", "py -m pip install python-pptx",
                              "pip3 install python-pptx", "PowerPoint, auch im Design einer Mastervorlage"),
     "openpyxl (Python)": (lambda: importlib.util.find_spec("openpyxl"), "pip3 install openpyxl", "py -m pip install openpyxl",
@@ -43,6 +48,9 @@ AUSGABEN = {
     "praesentation: PowerPoint": ["python-pptx (Python)"],
     "praesentation: PDF im Design der Vorlage": ["python-pptx (Python)", "LibreOffice|PowerPoint (nur Windows)"],
     "praesentation: PDF schlicht (ohne Vorlage)": ["Browser (Edge/Chrome)"],
+    "Office-Arbeitsfassung PowerPoint: lesen, aendern": ["python-pptx (Python)"],
+    "Office-Arbeitsfassung Word: lesen, aendern": ["python-docx (Python)"],
+    "Office-Arbeitsfassung: PDF": ["LibreOffice|PowerPoint (nur Windows)|Word (nur Windows)"],
     "tabelle: Excel": ["openpyxl (Python)"],
     "video: Drehbuch": ["Swift (nur macOS)|Browser (Edge/Chrome)"],
     "video: Rohvideo": ["ffmpeg", "Browser (Edge/Chrome)"],
@@ -61,7 +69,7 @@ def main():
     fehlt = []
     for n, eintrag in PROGRAMME.items():
         ok = bool(eintrag[0]())
-        if not ok and ((n.startswith("Swift") and SYSTEM != "macos") or (n.startswith("PowerPoint") and SYSTEM != "windows")):
+        if not ok and ((n.startswith("Swift") and SYSTEM != "macos") or (n.startswith(("PowerPoint", "Word")) and SYSTEM != "windows")):
             continue
         print(f"  {'da   ' if ok else 'fehlt'}  {n}: {eintrag[4]}")
         if not ok:

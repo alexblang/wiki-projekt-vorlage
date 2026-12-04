@@ -112,6 +112,19 @@ Präsentationen entstehen jetzt im Design der Firmenvorlage, nicht mehr im Brows
 
 Getestet mit einer selbst gebauten Testvorlage (deutsche Layoutnamen, Logobalken, Fußzeile „Vertraulich“, fünf Beispielfolien) und ohne Vorlage. **Tragende Annahme:** Die Firmenvorlage nutzt echte Platzhalter in ihren Layouts. Hat sie stattdessen nur frei gezeichnete Textfelder, findet `folien.py` keine Inhaltsfläche und fällt auf Standardpositionen zurück; dann muss die Zuordnung von Hand festgelegt werden.
 
+## Nachtrag: Selbst in PowerPoint und Word arbeiten (04.12.2026)
+**Anlass:** Du arbeitest oft direkt in der `.pptx` oder im Strategiepapier, bei der Arbeit mit Microsoft 365. Deine Antworten: Ab dann gilt die Office-Datei; Claude ändert nachvollziehbar; Kolleginnen und Kollegen bearbeiten dieselbe Datei gleichzeitig; Claude Code läuft am Arbeitsrechner.
+
+- **Übergang:** Jedes Ergebnis beginnt als Markdown. Sobald du in der Datei weiterarbeiten willst, macht `tools/office.py uebernehmen NAME` daraus `dokumente/NAME.pptx` oder `.docx`. Das Markdown wird eingefroren, `build.py` erzeugt nur noch das PDF aus der Office-Datei, `overview.md` und Log werden nachgezogen. Hast du schon eine eigene PowerPoint oder ein Word-Dokument, wird beim Aufsetzen auf Wunsch gleich diese Datei an ihrem Ort die Arbeitsfassung.
+- **Kein Überschreiben mehr:** Änderst du eine gebaute Datei in `ausgabe/`, lässt der Build sie stehen und schlägt die Übernahme vor.
+- **Claudes Änderungen:** in Word als nachverfolgte Änderungen mit Autor „Claude“, nur die Wörter, die sich wirklich ändern; in PowerPoint direkt, mit Sicherung außerhalb des Ordners und Zeile in `wiki/aenderungen.md`. Neue Folien entstehen im Layout der Mastervorlage. `zurueck` holt die letzte Sicherung.
+- **Gleichzeitiges Arbeiten:** `office.py` schreibt nicht, wenn die Datei auf diesem Rechner offen ist, wenn seit dem Lesen jemand gespeichert hat oder wenn im gemeinsamen Projekt die Schreibsperre fehlt. Ob jemand gerade im Browser oder an einem anderen Rechner drin ist, sieht das Werkzeug nicht. Deshalb fragt Claude bei gemeinsam bearbeiteten Dateien vorher und schreibt sonst in eine Kopie, die du in Word mit Vergleichen, Kombinieren übernimmst.
+- **Verschlüsselte Dateien** (Vertraulichkeitsbezeichnung mit Verschlüsselung) kann das Werkzeug nicht öffnen; es sagt das, und Claude liefert Text zum Einfügen.
+
+**Tragende Annahme:** OneDrive und SharePoint behandeln eine Datei, deren Inhalt Claude ersetzt, wie eine normale Speicherung durch dich: Sie wird hochgeladen, der Versionsverlauf bleibt. Schreibt Claude, während jemand anderes in der Datei arbeitet, kann trotzdem eine Konfliktkopie entstehen; Word bietet dann das Zusammenführen an, PowerPoint eher eine zweite Datei. Deshalb die Regel „vorher fragen, sonst Kopie“. Nicht getestet, weil hier kein Microsoft 365 läuft.
+
+Getestet unter Linux an Kopien: Übernahme (frisch gebaut und aus einer von Hand geänderten Probe, Stempel entfernt), Leseansicht, Ersetzen (auch über Formatgrenzen, reines Einfügen, alle Vorkommen), Absatz einfügen und löschen, Folie einfügen, Notiz, Folie löschen, Sperre bei offener Datei, bei fremder Speicherung, Kopie mit `--ziel`, Zurückholen, PDF aus beiden Dateien über LibreOffice, verschlüsselte Datei. Die Word-Datei öffnet LibreOffice mit sichtbaren Änderungsmarkierungen. Nicht getestet: Word und PowerPoint selbst, PDF über Word unter Windows, echter OneDrive-Ordner mit zwei Personen.
+
 ## Review aus mehreren Perspektiven (03.12.2026)
 Befunde aus dem Durchgang nach der Umsetzung. „Behoben“ heißt: geändert und an Kopien getestet.
 
@@ -119,7 +132,7 @@ Befunde aus dem Durchgang nach der Umsetzung. „Behoben“ heißt: geändert un
 | --- | --- | --- |
 | Nutzer im Alltag | Ein Bild im Dokument brach den PDF-Bau ab. | behoben: Bilder werden eingebettet |
 | Nutzer im Alltag | Zwei Klickrunden beim Aufsetzen sind Reibung. | offen, deine Entscheidung (siehe unten) |
-| Kollegin ohne Claude | Von Hand nachbearbeitete PowerPoint in `ausgabe/` wäre beim nächsten Build überschrieben worden. | behoben: Prüfsummen in `ausgabe/.gebaut.json`, geänderte Dateien wandern nach `beitraege/aus-ausgabe/` |
+| Kollegin ohne Claude | Von Hand nachbearbeitete PowerPoint in `ausgabe/` wäre beim nächsten Build überschrieben worden. | behoben: Prüfsummen in `ausgabe/.gebaut.json`; seit 04.12. bleibt die Datei stehen und kann Arbeitsfassung werden |
 | Team mit Claude | Die Sperre konnte mitten in einer langen Session ablaufen. | behoben: `sperre.py pruefen` vor jedem Schreiben, verlängert selbst; Build nur mit Sperre |
 | Team mit Claude | Ausgangsfassung und Original laufen auseinander, wenn jemand weiter im Original arbeitet. | behoben: Absprache in `wiki/team.md`, welche Fassung gilt |
 | Technik | Konfliktmuster schlugen bei Namen wie „Konfliktanalyse.md“ oder kurzen Rechnernamen an. | behoben: Muster eingeengt; „ (1)“ bleibt nur ein Verdacht in der Bestandsaufnahme |
@@ -140,4 +153,8 @@ Befunde aus dem Durchgang nach der Umsetzung. „Behoben“ heißt: geändert un
 - OneDrive-Konfliktkopien mit Gerätenamen: [Microsoft, Troubleshoot sync issues](https://docs.microsoft.com/en-us/sharepoint/troubleshoot/sync/troubleshoot-sync-issues), [Microsoft Support, Duplicate files in OneDrive](https://support.microsoft.com/en-us/onedrive/duplicate-files-in-onedrive).
 - Seitenränder beim Drucken in Chrome ab 131: [Chrome for Developers, print margins](https://developer.chrome.com/blog/print-margins).
 - PowerPoint-Export als PDF über COM (`SaveAs` mit Format 32) und LibreOffice headless: Erinnerung, nicht gesucht. Unter Windows nicht getestet.
+- Word kombiniert Dateien mit nachverfolgten Änderungen: [Microsoft Support, Combine document revisions](https://support.microsoft.com/en-us/word/combine-document-revisions).
+- Konflikte beim gleichzeitigen Bearbeiten synchronisierter Office-Dateien: [Microsoft Support, Troubleshoot co-authoring](https://support.microsoft.com/en-us/office/troubleshoot-co-authoring-in-office), [Microsoft Tech Community, How OneDrive sync works with Office](https://techcommunity.microsoft.com/discussions/onedriveforbusiness/learn-how-onedrive-sync-works-with-office-2016/41435).
+- Verschlüsselte Office-Dateien: [Didier Stevens, Encrypted OOXML documents](https://blog.didierstevens.com/2018/06/07/encrypted-ooxml-documents/), [Microsoft Purview, Sensitivity labels in SharePoint and OneDrive](https://learn.microsoft.com/purview/sensitivity-labels-sharepoint-onedrive-files).
+- Word-PDF über COM (`ExportAsFixedFormat` mit Format 17): Erinnerung, nicht gesucht, nicht getestet.
 - Namensmuster von Dropbox, Google Drive und Nextcloud: Erinnerung, nicht gesucht. Im Pflege-Check als ergänzbare Liste angelegt.

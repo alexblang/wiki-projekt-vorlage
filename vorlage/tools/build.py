@@ -23,6 +23,8 @@ VERZEICHNIS = False                 # True = wiki/verzeichnis.md bei jedem Bau n
 
 # 2. Weitere Ergebnisse. Format: dokument, praesentation, tabelle, video, frei (Profile in formate/).
 #    Ausgaben: pdf, docx, pptx, xlsx, mp4, sprechertext und jedes Ausgabeformat von pandoc (html, odt, epub, rtf ...).
+#    Quelle .pptx/.docx (Office-Arbeitsfassung in dokumente/, umstellen mit: python3 tools/office.py uebernehmen NAME):
+#    dann wird nichts mehr gebaut, nur das PDF erzeugt; "pptx"/"docx" als Ausgabe = Kopie des Stands nach ausgabe/.
 ERGEBNISSE = [
     # {"name": "strategie", "format": "dokument",      "quelle": "wiki/strategie.md", "ausgaben": ["pdf", "docx"]},
     # {"name": "folien",    "format": "praesentation", "quelle": "wiki/folien.md",    "ausgaben": ["pptx", "pdf"]},
@@ -37,7 +39,6 @@ VORLAGEN = {"docx": ["formate/vorlagen/vorlage.docx", "formate/vorlagen/vorlage.
 VIDEO = {"breite": 1920, "hoehe": 1080, "ton": "rohquellen/ton", "sprachausgabe": False, "woerter_je_sekunde": 2.2}
 # =========================
 
-HANDARBEIT = "beitraege/aus-ausgabe"        # hierhin rettet der Build Ergebnisse, die jemand von Hand geaendert hat
 HIER = os.path.dirname(os.path.abspath(__file__))
 os.chdir(os.path.join(HIER, ".."))
 sys.path.insert(0, HIER)
@@ -126,7 +127,8 @@ def paket(probe):
         return None
     brauche("pdfinfo", "PDF-Paket")
     out = OUT_PROBE if probe else OUT_FINAL
-    freimachen(out)
+    if not freimachen(out, "paket"):
+        return None
     with tempfile.TemporaryDirectory() as t:
         pdfs, tabelle, n = [], [], 1
         for i, teil in enumerate(TEILE, 1):
@@ -221,11 +223,18 @@ def office():
     return None
 
 def pptx_zu_pdf(pptx, ziel):
-    """PDF im echten Design: Windows ueber PowerPoint, sonst LibreOffice. False, wenn keins von beiden geht."""
+    """PDF im echten Design: Windows ueber PowerPoint bzw. Word, sonst LibreOffice. False, wenn keins davon geht.
+    Gilt fuer .pptx und .docx (Name aus Gewohnheit)."""
     if platform.system() == "Windows" and shutil.which("powershell"):
-        befehl = ("$p = New-Object -ComObject PowerPoint.Application; "
-                  f"$d = $p.Presentations.Open('{os.path.abspath(pptx)}', $true, $false, $false); "
-                  f"$d.SaveAs('{os.path.abspath(ziel)}', 32); $d.Close(); $p.Quit()")
+        q, z = os.path.abspath(pptx).replace("'", "''"), os.path.abspath(ziel).replace("'", "''")
+        if pptx.lower().endswith(".docx"):
+            befehl = ("$w = New-Object -ComObject Word.Application; $w.Visible = $false; "
+                      f"$d = $w.Documents.Open('{q}', $false, $true); $d.ExportAsFixedFormat('{z}', 17); "
+                      "$d.Close($false); $w.Quit()")
+        else:
+            befehl = ("$p = New-Object -ComObject PowerPoint.Application; "
+                      f"$d = $p.Presentations.Open('{q}', $true, $false, $false); "
+                      f"$d.SaveAs('{z}', 32); $d.Close(); $p.Quit()")
         r = subprocess.run(["powershell", "-NoProfile", "-Command", befehl], capture_output=True, text=True, timeout=180)
         if r.returncode == 0 and os.path.isfile(ziel):
             return True
@@ -259,20 +268,22 @@ def protokoll(neu=None):
             json.dump(alt, h, indent=1, sort_keys=True)
     return alt
 
-def freimachen(ziel):
-    """Vor dem Bauen: Hat jemand die Datei seit dem letzten Bau geaendert, wird sie gerettet statt ueberschrieben."""
+def freimachen(ziel, name):
+    """Vor dem Bauen. False: jemand hat die Datei seit dem letzten Bau von Hand geaendert; sie bleibt unberuehrt
+    und wird nicht neu gebaut. Sonst wird das alte Ergebnis entfernt (nie ein altes als neues durchgehen lassen)."""
     if not os.path.exists(ziel):
-        return
+        return True
     bekannt = protokoll().get(ziel)
     if bekannt and bekannt != pruefsumme(ziel):
-        import datetime
-        os.makedirs(HANDARBEIT, exist_ok=True)
-        stamm, endung = os.path.splitext(os.path.basename(ziel))
-        rettung = os.path.join(HANDARBEIT, f"{stamm}_von-hand_{datetime.datetime.now():%Y-%m-%d_%H%M}{endung}")
-        shutil.move(ziel, rettung)
-        WARNUNGEN.append(f"{ziel} war von Hand geaendert und liegt jetzt in {rettung} (als Beitrag einarbeiten)")
-    else:
-        os.remove(ziel)          # nie ein altes Ergebnis als neues durchgehen lassen
+        if name == "paket" or not ziel.endswith((".pptx", ".docx")):
+            WARNUNGEN.append(f"{ziel} wurde von Hand geaendert und bleibt unberuehrt (nicht neu gebaut). "
+                             "Nutzer fragen: umbenennen und behalten oder loeschen; danach neu bauen")
+        else:
+            WARNUNGEN.append(f"{ziel} wurde von Hand geaendert und bleibt unberuehrt (nicht neu gebaut). Soll diese Datei "
+                             f"ab jetzt gelten: python3 tools/office.py uebernehmen {name} --aus {ziel}")
+        return False
+    os.remove(ziel)
+    return True
 
 ZAHL = re.compile(r"^(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?\s*(%|€|EUR)?$")
 
@@ -429,13 +440,32 @@ def mp4(quelle, ziel, probe):
 
 def ergebnis(e, probe):
     name, fmt, quelle = e["name"], e.get("format", "frei"), e["quelle"]
-    platzhalter(quelle, probe)
+    if not os.path.isfile(quelle):
+        abbruch(f"Ergebnis {name}: Quelle {quelle} fehlt")
+    office_quelle = quelle.lower().endswith((".pptx", ".docx"))
+    if not office_quelle:
+        platzhalter(quelle, probe)
     erzeugt = []
     with tempfile.TemporaryDirectory() as t:
         for aus in e.get("ausgaben", ["pdf"]):
             endung = "txt" if aus == "sprechertext" else aus
             ziel = f"ausgabe/{name}{'-sprechertext' if aus == 'sprechertext' else ''}{'-probe' if probe else ''}.{endung}"
-            freimachen(ziel)
+            if not freimachen(ziel, name):
+                continue
+            if office_quelle:            # Office-Arbeitsfassung: nichts bauen, nur ausgeben
+                import office
+                if office.offen_von(quelle):
+                    WARNUNGEN.append(f"{quelle} ist gerade geoeffnet; ungespeicherte Aenderungen fehlen im Ergebnis")
+                if aus == "pdf":
+                    if not pptx_zu_pdf(quelle, ziel):
+                        abbruch(f"PDF aus {quelle}: weder {'Word' if quelle.endswith('.docx') else 'PowerPoint'} "
+                                "(Windows) noch LibreOffice gefunden. In Office selbst als PDF speichern")
+                elif quelle.lower().endswith("." + aus):
+                    shutil.copyfile(quelle, ziel)
+                else:
+                    abbruch(f"Ergebnis {name}: aus {quelle} gibt es nur pdf und {os.path.splitext(quelle)[1][1:]}")
+                erzeugt.append(ziel)
+                continue
             if aus == "pdf" and fmt == "tabelle":
                 q = os.path.join(t, "lesen.md")
                 schreib(q, (f"**{STEMPEL}**\n\n" if probe else "") + re.sub(r"^## ", "### ", ohne_kommentare(lies(quelle)), flags=re.M))
@@ -477,12 +507,15 @@ def main():
         abbruch(f"--nur {a.nur}: unbekannt. Vorhanden: {', '.join(namen) or 'nichts'}")
     gebaut, pruefen = [], []
     if ARBEIT and a.nur in (None, "paket"):
-        gebaut.append(paket(probe))
+        p = paket(probe)
+        if p:
+            gebaut.append(p)
         pruefen.append(ARBEIT)
     for e in ERGEBNISSE:
         if a.nur in (None, e["name"]):
             gebaut += ergebnis(e, probe)
-            pruefen.append(e["quelle"])
+            if e["quelle"].endswith(".md"):
+                pruefen.append(e["quelle"])
     if not gebaut:
         abbruch("nichts zu bauen: ARBEIT ist leer und ERGEBNISSE hat keinen Eintrag")
     print("Gebaut:\n" + "\n".join("  " + g for g in gebaut))

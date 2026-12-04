@@ -17,6 +17,7 @@
 | alle Seiten | [wiki/index.md](wiki/index.md) |
 | meine offenen Aufgaben | [wiki/offene-punkte.md](wiki/offene-punkte.md) |
 | Platz für neue Dateien | `rohquellen/eingang/` |
+| PowerPoint und Word, an denen direkt gearbeitet wird | `dokumente/` (falls vorhanden; Stand in [wiki/overview.md](wiki/overview.md)) |
 | Platz für Rückmeldungen und Ideen (gemeinsame Projekte) | `beitraege/<dein name>/` |
 | wer gerade schreibt (gemeinsame Projekte) | `SCHREIBSPERRE.md` |
 | Prompts zum Kopieren | `prompts/` |

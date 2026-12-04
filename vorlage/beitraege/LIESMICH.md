@@ -7,4 +7,6 @@
 - kommentierte PDFs oder Word-Dateien (Kommentare direkt in der Datei)
 - Unterlagen, die ins Projekt gehören, lieber nach `rohquellen/eingang/`
 
+In PowerPoint- und Word-Dateien in `dokumente/` arbeitest du direkt mit, auch gleichzeitig mit anderen. Dafür brauchst du hier keinen Beitrag.
+
 Claude arbeitet alles ein, sobald jemand mit Schreibsperre eine Session startet, und verschiebt es danach nach `beitraege/<name>/erledigt/`. Schreib nur in deinen eigenen Ordner.
