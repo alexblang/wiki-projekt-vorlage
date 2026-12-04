@@ -37,11 +37,21 @@ PROGRAMME = {
                              "pip3 install python-docx", "Word-Arbeitsfassung lesen und mit nachverfolgten Aenderungen bearbeiten"),
     "python-pptx (Python)": (lambda: importlib.util.find_spec("pptx"), "pip3 install python-pptx", "py -m pip install python-pptx",
                              "pip3 install python-pptx", "PowerPoint, auch im Design einer Mastervorlage"),
+    "olefile (Python)": (lambda: importlib.util.find_spec("olefile"), "pip3 install olefile", "py -m pip install olefile",
+                         "pip3 install olefile", "Outlook-Mails (.msg) lesen"),
+    "Texterkennung (tesseract)": (lambda: shutil.which("tesseract") or os.path.exists(r"C:\Program Files\Tesseract-OCR\tesseract.exe"),
+                                  "brew install tesseract tesseract-lang", "winget install --id UB-Mannheim.TesseractOCR --exact",
+                                  "apt install tesseract-ocr tesseract-ocr-deu", "Scans und Fotos ohne Textebene lesen (optional)"),
     "openpyxl (Python)": (lambda: importlib.util.find_spec("openpyxl"), "pip3 install openpyxl", "py -m pip install openpyxl",
                           "pip3 install openpyxl", "Excel-Tabellen"),
 }
 # Ausgabe: noetige Programme
 AUSGABEN = {
+    "Lesen: PDF": ["poppler"],
+    "Lesen: Word, PowerPoint, Excel": ["pandoc|python-docx (Python)", "python-pptx (Python)", "openpyxl (Python)"],
+    "Lesen: Outlook-Mails (.msg)": ["olefile (Python)"],
+    "Lesen: alte Formate (.doc, .ppt, .xls, .rtf, .odt)": ["LibreOffice"],
+    "Lesen: Scans und Fotos": ["Texterkennung (tesseract)"],
     "PDF-Paket (schreiben)": ["poppler", "Swift (nur macOS)|Browser (Edge/Chrome)"],
     "Scans im Paket": ["poppler", "ImageMagick"],
     "dokument: PDF + Word": ["Swift (nur macOS)|Browser (Edge/Chrome)", "pandoc"],

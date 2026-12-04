@@ -18,7 +18,7 @@
 
 ## Zweck
 Ziel: {{ZIEL}}
-**Einstieg jeder Session:** `wiki/overview.md`, dann `wiki/index.md`. Nennt `overview.md` eine Übergabe, gilt diese zuerst. Originale nur gezielt seitenweise lesen.
+**Einstieg jeder Session:** `wiki/overview.md`, dann `wiki/index.md`. Nennt `overview.md` eine Übergabe, gilt diese zuerst. Quellen über ihre Lesefassung in `lesefassung/` lesen, gezielt statt ganz (Regel 8).
 
 ## Eckdaten
 - **Frist:** {{FRIST}}
@@ -33,6 +33,7 @@ Ziel: {{ZIEL}}
 | Ort | Inhalt | Regel |
 |---|---|---|
 | `rohquellen/eingang/` | neu Hereingekommenes | beim Einlesen sofort einsortieren |
+| `lesefassung/` | maschinelle Textfassung jeder Quelle (auch Bestand, Mail-Anhänge, Archivinhalt); `INDEX.md` mit Umfang, Tokens, Problemen | nur `tools/lesefassung.py` schreibt hier; keine Fundstelle, zitiert wird das Original |
 | `rohquellen/` | {{ROHQUELLEN}} | nie inhaltlich ändern |
 | Bestand (siehe Eckdaten) | Dateien, die vor dem Aufsetzen da waren und bleiben, wo sie sind | wie Rohquellen; andere dürfen darin weiterarbeiten |
 | `beitraege/<name>/` | Zulieferungen anderer Personen (Notizen, kommentierte Dateien) | nur die Person selbst legt hinein; Eingearbeitetes nach `erledigt/` |
@@ -48,13 +49,13 @@ Ziel: {{ZIEL}}
 
 ## Harte Regeln
 1. Rohquellen und Bestand nie inhaltlich ändern oder löschen. Rohquellen verschieben oder umbenennen nur beim Einlesen, mit Prüfsumme (SHA-256) vorher und nachher, nie überschreiben. Bestand, der an Ort und Stelle bleibt, wird nie verschoben oder umbenannt.
-2. Claude schreibt nur in `wiki/` und `START-HIER.md`. `ausgabe/` füllt das Build-Skript. Ausnahmen: Einsortieren beim Ingest, die Blöcke KONFIGURATION in `tools/build.py`, `tools/folien.py` (Layout-Zuordnung der Mastervorlage), `tools/zitat-check.py` und (nur `BESTAND`) `tools/pflege-check.py`, Gestaltungsvorlagen nach `formate/vorlagen/` kopieren und dort mit `tools/folien.py --katalog` analysieren, Office-Arbeitsfassungen in `dokumente/` nur über `tools/office.py` (Abschnitt „Office-Arbeitsfassungen“), eingearbeitete Beiträge nach `beitraege/<name>/erledigt/` verschieben, `SCHREIBSPERRE.md` über `tools/sperre.py`.
-3. Jede Aussage trägt eine Fundstelle: Datei, bei PDFs mit Seite. Unbelegtes heißt „unbelegt“. Eine offene Lücke ist besser als eine glatte Erfindung. Setzungen und Ideen des Nutzers sind Angaben des Nutzers (Regel 9) und stehen auch so im Text; Beiträge anderer tragen „Beitrag Name, Datum“.
+2. Claude schreibt nur in `wiki/` und `START-HIER.md`. `ausgabe/` füllt das Build-Skript, `lesefassung/` das Werkzeug `tools/lesefassung.py`. Ausnahmen: Einsortieren beim Ingest, die Blöcke KONFIGURATION in `tools/build.py`, `tools/folien.py` (Layout-Zuordnung der Mastervorlage), `tools/zitat-check.py` und (nur `BESTAND`) `tools/pflege-check.py`, Gestaltungsvorlagen nach `formate/vorlagen/` kopieren und dort mit `tools/folien.py --katalog` analysieren, Office-Arbeitsfassungen in `dokumente/` nur über `tools/office.py` (Abschnitt „Office-Arbeitsfassungen“), eingearbeitete Beiträge nach `beitraege/<name>/erledigt/` verschieben, `SCHREIBSPERRE.md` über `tools/sperre.py`.
+3. Jede Aussage trägt eine Fundstelle: Datei, bei PDFs mit Seite, bei PowerPoint mit Folie, bei Excel mit Blatt, bei Mails mit Datum und Absender. Unbelegtes heißt „unbelegt“. Eine offene Lücke ist besser als eine glatte Erfindung. Setzungen und Ideen des Nutzers sind Angaben des Nutzers (Regel 9) und stehen auch so im Text; Beiträge anderer tragen „Beitrag Name, Datum“.
 4. Zitate wörtlich aus der Primärquelle oder erkennbar umschrieben. Nie Umformuliertes in Anführungszeichen. Sekundärquellen kennzeichnen. Normen und Messwerte nur aus dem Primärtext.
 5. Nichts versenden, unterschreiben oder datieren. Das macht der Nutzer.
 6. Externe Quelle: {{EXTERNE_FAKTENQUELLE}}. Dort nur lesen. Die Primärquelle schlägt die Notiz; Abweichungen in die Nachtragsliste in `wiki/offene-punkte.md`.
 7. Weichen Quellen voneinander ab: beide Fundstellen nach `wiki/quellenkonflikte.md`, mit Status. Claude entscheidet nichts.
-8. **Lesen: Textebene zuerst.** PDFs mit Textebene liest du mit `pdftotext -layout -f N -l N`, seitenweise und nur, was du brauchst. Nie ein ganzes PDF als Bilder laden. Ein Seitenbild (`pdftoppm -f N -l N -r 100 -png`) nur, wo die Textebene fehlt, verstümmelt oder unklar ist, und bei Unterschrift, Stempel, Handschrift, Kästchen, Schwärzung in fremden Dokumenten. Vom Nutzer korrigierte Texterkennung (eigene Scans) ist die Hauptfassung: nie neu vom Bild abschreiben. Ein PDF ganz ohne Textebene meldest du dem Nutzer, bevor du es seitenweise als Bild liest.
+8. **Lesen: Lesefassung zuerst, und nur, was du brauchst.** Jede Quelle (PDF, Word, PowerPoint, Excel, Mail samt Anhängen, ZIP, Ordner, alte Formate) hat eine maschinelle Lesefassung in `lesefassung/`; sie entsteht ohne Tokens mit `python3 tools/lesefassung.py`. Reihenfolge: `lesefassung/INDEX.md` (Art, Umfang, geschätzte Tokens, Probleme), dann der Kopf der Lesefassung, dann `grep -n` nach dem Gesuchten und nur die passenden Abschnitte (`## Seite N`, `## Folie N`, `## Blatt …`, `### Zitierter Verlauf` bei Mails). Lesefassungen über etwa 5.000 Tokens liest du nie ganz. Office-Dateien und Mails nie roh oder als Bild öffnen. Ein Seitenbild (`pdftoppm -f N -l N -r 100 -png`) nur, wo der Index „ohne Textebene“ oder „Texterkennung“ meldet, wo der Text verstümmelt oder unklar ist, und bei Unterschrift, Stempel, Handschrift, Kästchen, Schwärzung. Nie ein ganzes PDF als Bilder laden. Texterkennung ist unsicher: Zitate daraus am Seitenbild prüfen. Vom Nutzer korrigierte Texterkennung (eigene Scans) ist die Hauptfassung: nie neu vom Bild abschreiben. Probleme aus dem Index (verschlüsselt, Postfachdatei, Scan ohne Texterkennung, beschädigt) meldest du dem Nutzer, bevor du teuer am Original liest. Die Lesefassung ist keine Fundstelle: Zitiert wird das Original mit Seite, Folie oder Blatt.
 9. Angaben und Entscheidungen des Nutzers wörtlich nach `wiki/quellen/angaben-nutzer.md`.
 10. Papier: {{SCANNER}}. Gescanntes kopierst du nach `rohquellen/eingang/` (Ausnahme zu Regel 2), das Original bleibt am Scan-Ort.
 
@@ -79,7 +80,7 @@ Der Nutzer arbeitet oft selbst in der PowerPoint oder im Word-Dokument, im Team 
 - **PDF:** `python3 tools/build.py --nur NAME` erzeugt es aus der Office-Datei (Windows über PowerPoint oder Word, sonst LibreOffice; maßgeblich ist das PDF aus Office). Ungespeicherte Änderungen fehlen darin; der Build warnt, wenn die Datei offen ist.
 
 ## Abläufe (Schritte: `KOCHBUCH.md`, Abschnitt 2)
-- **Ingest:** Pflege-Check; prüfen, ob neue Fassung oder Dublette; einsortieren; Inventar, Quellenseite, Belegkatalog; betroffene Seiten, Index, Log.
+- **Ingest:** Pflege-Check; `python3 tools/lesefassung.py` (auch der Eingang); prüfen, ob neue Fassung oder Dublette; einsortieren (danach Lesefassungen nachziehen, Texterkennung wird nicht wiederholt); Inventar, Quellenseite aus der Lesefassung, Belegkatalog; betroffene Seiten, Index, Log.
 - **Query:** `overview.md`, dann `index.md`, dann Quellenseiten. Taugliche Antworten als Seite ablegen.
 - **Lint:** Pflege-Check, dann Handprüfung.
 - **Ändern:** direkt vorher neu lesen; mit `tools/aendern.py` (Ankerprüfung: jeder alte Text genau einmal, sonst Abbruch). Parallele Sessions nur lesend; im gemeinsamen Projekt schreibt nur, wer die Schreibsperre hat.

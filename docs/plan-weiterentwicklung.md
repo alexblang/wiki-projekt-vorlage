@@ -112,6 +112,18 @@ Präsentationen entstehen jetzt im Design der Firmenvorlage, nicht mehr im Brows
 
 Getestet mit einer selbst gebauten Testvorlage (deutsche Layoutnamen, Logobalken, Fußzeile „Vertraulich“, fünf Beispielfolien) und ohne Vorlage. **Tragende Annahme:** Die Firmenvorlage nutzt echte Platzhalter in ihren Layouts. Hat sie stattdessen nur frei gezeichnete Textfelder, findet `folien.py` keine Inhaltsfläche und fällt auf Standardpositionen zurück; dann muss die Zuordnung von Hand festgelegt werden.
 
+## Nachtrag: Viele Quellen token-effizient lesen (04.12.2026)
+**Anlass:** In den Rohquellen landen viele PowerPoints, PDFs, Word-Dateien, Mails, Ordner und ZIPs. Alles soll mit möglichst wenig Tokens verarbeitet werden.
+
+**Wo ich es anders sah:** Bisher entstand aus einer Quelle keine Markdown-Datei, sondern Claude las das Original (PDF seitenweise) und schrieb eine Quellenseite. Eine Markdown-Fassung jeder Quelle ist richtig, aber nur, wenn ein Skript sie erzeugt (kostet keine Tokens) und Claude sie danach nicht ganz liest. Die Ersparnis kommt vor allem aus dem gezielten Lesen, weniger aus der Umwandlung selbst. Die Lesefassung ist eine Lesehilfe, keine Quelle: Zitiert wird weiter das Original.
+
+- **Werkzeug** `tools/lesefassung.py`: je Quelle `lesefassung/<pfad>.md`, Anhänge und Archivinhalt einzeln darunter, Übersicht `lesefassung/INDEX.md` mit Umfang, geschätzten Tokens und Problemen. Nur Neues und Geändertes wird verarbeitet (zweiter Lauf ohne Änderung: unter einer Sekunde), Texterkennung wird zwischengespeichert. Der Pflege-Check meldet fehlende oder veraltete Lesefassungen.
+- **Formate:** PDF (Seitenmarken, wortgleiche Kopf-/Fußzeilen und Seitenzahlen entfernt, Texterkennung für Scans mit tesseract), Word (Tabellen, Kommentare, Änderungen angenommen), PowerPoint (Folien in Lesereihenfolge, Notizen, Tabellen, Diagrammdaten, ausgeblendete markiert), Excel und CSV (200 Zeilen je Blatt, Rest gezählt; Formeln ohne Wert als Formel), Outlook `.msg` und `.eml` (Kopf, Text, Anhänge rekursiv, zitierter Verlauf markiert), ZIP (auch verschachtelt, Schutz vor Archiv-Bomben), HTML, Text, Bilder, alte Formate über LibreOffice. Nicht lesbar und gemeldet: Postfachdateien (`.pst`), OneNote, Visio, 7z/RAR, Audio, Video, verschlüsselte Dateien.
+- **Lesen:** Index, dann Kopf, dann `grep -n` und nur passende Abschnitte; über etwa 5.000 Tokens nie ganz (Schema, Regel 8). Die Zitat-Prüfung prüft Zitate aus Word, PowerPoint, Excel und Mails gegen die Lesefassung; bei PowerPoint ist „S. N“ die Folie.
+- **Gemessen** an Testdateien (Zeichen, ohne Kopf): PowerPoint 680 statt 23.088 (rohe Folien-XML), Mail mit Anhang 417 statt 51.682, schlichte PDFs nur 10 bis 25 % kleiner als `pdftotext -layout`. Tokens sind geschätzt (Zeichen geteilt durch 3,5).
+
+**Tragende Annahme:** Die Kopf-/Fußzeilen-Erkennung entfernt nur, was wortgleich auf mindestens 60 % der Seiten am Seitenrand steht. Ein erster Entwurf hat auch Inhaltszeilen mit wechselnden Zahlen entfernt; das ist behoben und getestet. Outlook-`.msg` ist mit einer öffentlichen Beispielmail getestet, nicht mit Mails aus deinem Outlook; verschlüsselte Mails (S/MIME, Vertraulichkeitsbezeichnung) sind nicht lesbar und werden gemeldet.
+
 ## Nachtrag: Beispielfolien als Referenz (04.12.2026)
 **Anlass:** Firmenvorlagen bringen viele Beispielfolien mit (Agenda, Prozess, Diagramm, Tabelle …). Sie sind die eigentliche Referenz für das Design und dürfen nicht verworfen werden. Ob die Vorlage echte Platzhalter hat, muss an der konkreten Vorlage analysiert werden, nicht vorab angenommen.
 
@@ -165,5 +177,7 @@ Befunde aus dem Durchgang nach der Umsetzung. „Behoben“ heißt: geändert un
 - Word kombiniert Dateien mit nachverfolgten Änderungen: [Microsoft Support, Combine document revisions](https://support.microsoft.com/en-us/word/combine-document-revisions).
 - Konflikte beim gleichzeitigen Bearbeiten synchronisierter Office-Dateien: [Microsoft Support, Troubleshoot co-authoring](https://support.microsoft.com/en-us/office/troubleshoot-co-authoring-in-office), [Microsoft Tech Community, How OneDrive sync works with Office](https://techcommunity.microsoft.com/discussions/onedriveforbusiness/learn-how-onedrive-sync-works-with-office-2016/41435).
 - Verschlüsselte Office-Dateien: [Didier Stevens, Encrypted OOXML documents](https://blog.didierstevens.com/2018/06/07/encrypted-ooxml-documents/), [Microsoft Purview, Sensitivity labels in SharePoint and OneDrive](https://learn.microsoft.com/purview/sensitivity-labels-sharepoint-onedrive-files).
+- Texterkennung unter Windows: [winstall, UB-Mannheim.TesseractOCR](https://winstall.app/apps/UB-Mannheim.TesseractOCR); ob das deutsche Sprachpaket dabei ist, ist offen, das Werkzeug nimmt die vorhandenen Sprachen.
+- Outlook-`.msg`-Aufbau (Eigenschaften-Streams): Erinnerung, getestet an einer öffentlichen Beispielmail aus [msg-extractor](https://github.com/TeamMsgExtractor/msg-extractor).
 - Word-PDF über COM (`ExportAsFixedFormat` mit Format 17): Erinnerung, nicht gesucht, nicht getestet.
 - Namensmuster von Dropbox, Google Drive und Nextcloud: Erinnerung, nicht gesucht. Im Pflege-Check als ergänzbare Liste angelegt.

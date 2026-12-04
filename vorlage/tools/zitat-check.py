@@ -11,6 +11,8 @@ Erkannte Fundstellen:
   Anlage 2, S. 3        (Zuordnung unten eintragen)
   S. 4                  (allein: gilt fuer die letzte davor im selben Absatz genannte Quelle)
 Gedruckte Seitenzahlen (Fachliteratur): Versatz je Datei in SEITENVERSATZ eintragen.
+Word, PowerPoint, Excel, Mails, Archive: geprueft gegen die Lesefassung (tools/lesefassung.py); bei PowerPoint gilt
+„S. N“ als Folie N, bei Excel als Blatt N, Word und Mails haben keine Seiten.
 Grenzen: Prueft nur den Wortlaut, NICHT Datum, Urheber oder Zusammenhang. Bei Auslassungen wird jeder
 Teil einzeln gesucht, die Reihenfolge nicht. Nur „…“-Zitate werden erkannt."""
 import argparse, collections, html, os, re, shutil, subprocess, sys, unicodedata
@@ -61,6 +63,15 @@ def seiten(pfad):
         return None
     if pfad.lower().endswith(".pdf"):
         return pdf_seitentexte(pfad)
+    if not pfad.lower().endswith((".md", ".txt", ".html", ".htm", ".csv")):
+        lf = os.path.join("lesefassung", pfad) + ".md"
+        if not os.path.isfile(lf):
+            raise NichtLesbar(f"{pfad}: keine Lesefassung (python3 tools/lesefassung.py)")
+        with open(lf, encoding="utf8") as h:
+            text = h.read()
+        text = re.sub(r"\A# [^\n]*\n\n(?:>[^\n]*\n)+", "", text, count=1)      # Kopf der Lesefassung
+        teile = re.split(r"^## (?:Seite|Folie|Blatt) [^\n]*\n", text, flags=re.M)
+        return teile[1:] if len(teile) > 1 else [text]
     with open(pfad, "rb") as h:
         roh = h.read()
     return [html_text(roh) if pfad.lower().endswith((".html", ".htm")) else roh.decode("utf-8", errors="replace")]
@@ -119,7 +130,7 @@ def zitate_in(text):
     return erg
 
 SEITEN = r"(?P<{0}a>\d+)(?:\s?[–-]\s?(?P<{0}b>\d+))?(?P<{0}m>(?:, \d+(?:[–-]\d+)?)*)"
-MUSTER = [r"`(?P<datei>[^`\n]+\.(?:pdf|md|txt|html?))`(?:,? (?:S\.|Seite) ?" + SEITEN.format("d") + ")?",
+MUSTER = [r"`(?P<datei>[^`\n]+\.(?:pdf|md|txt|html?|docx?|docm|pptx?|pptm|xlsx?|xlsm|csv|eml|msg|rtf|odt|odp|ods))`(?:,? (?:S\.|Seite) ?" + SEITEN.format("d") + ")?",
           r"\bAnlage (?P<anl>\d+[a-z]?)(?:,? (?:S\.|Seite) ?" + SEITEN.format("n") + ")?"]
 if KURZNAMEN:
     MUSTER.append(r"\b(?P<kurz>" + "|".join(map(re.escape, sorted(KURZNAMEN, key=len, reverse=True)))

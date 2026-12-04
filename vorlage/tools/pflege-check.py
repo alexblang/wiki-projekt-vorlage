@@ -313,6 +313,14 @@ if os.path.exists(SPERRE):
     if wer and bis:
         hinweise.append(f"Schreibsperre: {wer[1]} bis {bis[1]} (Stand: python3 tools/sperre.py status)")
 
+# Lesefassungen (tools/lesefassung.py): jede Quelle braucht eine aktuelle, sonst liest Claude teuer am Original
+lf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lesefassung.py")
+if os.path.isfile(lf):
+    r = subprocess.run([sys.executable, lf, "--pruefen"], capture_output=True, text=True)
+    for z in r.stdout.splitlines():
+        if z.strip():
+            fund["Lesefassung fehlt oder veraltet (python3 tools/lesefassung.py)"].append(z.split(": ", 1)[-1])
+
 for h in hinweise:
     print("Hinweis: " + h)
 for k, l in fund.items():

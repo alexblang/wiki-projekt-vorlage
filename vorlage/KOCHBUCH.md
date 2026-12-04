@@ -125,6 +125,7 @@ Läuft nebenbei ein kleineres Parallelprojekt: Es wird zuerst fertig und schreib
 **Das tust du:** Liegt etwas Neues in `rohquellen/eingang/` (der Pflege-Check meldet es), liest du es ein, ohne zu fragen. Nutzer: Datei hineinlegen und „weiter“ sagen. Für große Stapel gibt es [Prompt Ingest](prompts/ingest.md).
 
 - [ ] `python3 tools/pflege-check.py`: Was ist neu? Was ist doppelt?
+- [ ] `python3 tools/lesefassung.py`, dann `lesefassung/INDEX.md`: Umfang und Tokens je Datei, Probleme (verschlüsselt, Postfachdatei, Scan ohne Texterkennung) sofort dem Nutzer melden.
 - [ ] Ist es eine **neue Fassung** einer bekannten Quelle? Prüfsumme und Datum vergleichen, vor jeder Auswertung. (B6)
 - [ ] Dublette (gleiche Prüfsumme): nach `_duplikate/<alter Pfad>`.
 - [ ] Sonst sofort in den passenden Unterordner einsortieren. Prüfsumme vorher und nachher vergleichen, nie überschreiben. (A5, A6)
@@ -132,7 +133,7 @@ Läuft nebenbei ein kleineres Parallelprojekt: Es wird zuerst fertig und schreib
 - [ ] Quellenseite: Kerninhalt, Zitate mit Seite, Nutzen fürs Ziel.
 - [ ] Umfangreiches Dokument: Seitenregister anlegen. (B3)
 - [ ] Belegkatalog ergänzen. (B4)
-- [ ] Lesen: Textebene zuerst (`pdftotext`), Seitenbild nur für unklare Stellen, Unterschrift, Stempel, Handschrift. Eigene, korrigierte Scans des Nutzers nie neu abschreiben. (B5)
+- [ ] Lesen: Lesefassung zuerst, erst Kopf, dann gezielt mit `grep -n`; große nie ganz. Seitenbild nur für unklare Stellen, Texterkennung, Unterschrift, Stempel, Handschrift. Eigene, korrigierte Scans des Nutzers nie neu abschreiben. (B5)
 - [ ] Wer sagt was, wann, wo belegt? Datum, Urheber, Zusammenhang prüfen. (B8)
 - [ ] `offene-punkte.md`, `entscheidungen.md`, `quellenkonflikte.md`, `index.md` nachziehen.
 - [ ] Log-Eintrag (`ingest`), dann committen.
@@ -329,6 +330,8 @@ Beschreibungen der Skripte: [tools/README.md](tools/README.md).
 | Sync-Dienst legt Konfliktkopien an („Datei-PCNAME.md“, „conflicted copy“) | Pflege-Check meldet sie; beide Fassungen vergleichen, Nutzer entscheidet | Plan 12/2026 |
 | Git-Repo im geteilten Cloud-Ordner wird beschädigt | Gemeinsam kein Git im Ordner, Sicherung lokal außerhalb | Plan 12/2026 |
 | Aufsetzen sortiert Dateien weg, die andere noch suchen | Bestandsaufnahme, Klickfrage „Bestand bleibt“ | Plan 12/2026 |
+| Viele Office-Dateien, Mails und ZIPs in den Rohquellen fressen Tokens | Maschinelle Lesefassungen mit Index; Kopf zuerst, dann gezielt suchen | Plan 12/2026 |
+| Lange Mail-Verläufe stehen in jeder Antwort neu | Verlauf in der Lesefassung markiert; nur bei Bedarf weiterlesen | Plan 12/2026 |
 | Firmenvorlage hat Dutzende Beispielfolien, gebaut wird trotzdem nur aus Layouts | Katalog und Bilder der Beispielfolien; Folien als Kopie des passenden Musters | Plan 12/2026 |
 | Beispielfolien löschen beschädigt Abschnitte, PowerPoint repariert beim Öffnen | Entfernen räumt Abschnitte und Vorführungen mit auf | Plan 12/2026 |
 | Nutzer feilt in PowerPoint, der nächste Build überschreibt es | Gebaute Dateien mit Prüfsumme; von Hand geänderte bleiben stehen; Übernahme als Office-Arbeitsfassung, Markdown eingefroren | Plan 12/2026 |

@@ -4,6 +4,8 @@ rohquellen/
 _duplikate/
 # Pakete: jederzeit neu baubar; Pruefsumme der Endfassung steht im Log, Kopie im Archiv
 ausgabe/
+# Lesefassungen: jederzeit neu erzeugbar (python3 tools/lesefassung.py), enthalten Quelltext
+lesefassung/
 .DS_Store
 __pycache__/
 *.pyc
